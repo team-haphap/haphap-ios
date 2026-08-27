@@ -3,6 +3,8 @@ import '../../../domain/entity/home/recent_result_job_entity.dart';
 
 class RecentResultJobModel {
   const RecentResultJobModel({
+    required this.id,
+    required this.imageUrl,
     required this.company,
     required this.title,
     required this.category,
@@ -10,16 +12,8 @@ class RecentResultJobModel {
     required this.dDay,
   });
 
-  factory RecentResultJobModel.fromJson(Map<String, dynamic> json) {
-    return RecentResultJobModel(
-      company: json['company'] as String,
-      title: json['title'] as String,
-      category: JobCategory.values.byName(json['category'] as String),
-      stageLabel: json['stageLabel'] as String,
-      dDay: json['dDay'] as String,
-    );
-  }
-
+  final int id;
+  final String imageUrl;
   final String company;
   final String title;
   final JobCategory category;
@@ -28,6 +22,8 @@ class RecentResultJobModel {
 
   RecentResultJobEntity toEntity() {
     return RecentResultJobEntity(
+      id: id,
+      imageUrl: imageUrl,
       company: company,
       title: title,
       category: category,

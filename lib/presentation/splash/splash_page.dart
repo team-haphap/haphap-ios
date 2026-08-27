@@ -27,29 +27,33 @@ class SplashPage extends ConsumerWidget {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.only(bottom: 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const Spacer(),
-              Image.asset(
-                'assets/images/logo_img.png',
-                width: 120,
-                height: 121,
-              ),
-              const Spacer(),
-              Image.asset(
-                'assets/images/typo_logo.png',
-                width: 144,
-                height: 22,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '합격 발표가 움직이는 순간',
-                style: AppTextStyles.bodyRegular14.copyWith(
-                  color: AppColors.gray400,
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                const Spacer(),
+                Image.asset(
+                  'assets/images/logo_img.png',
+                  width: 120,
+                  height: 121,
                 ),
-              ),
-            ],
+                const Spacer(),
+                Image.asset(
+                  'assets/images/typo_logo.png',
+                  width: 144,
+                  height: 22,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '합격 발표가 움직이는 순간',
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodyRegular14.copyWith(
+                    color: AppColors.gray400,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

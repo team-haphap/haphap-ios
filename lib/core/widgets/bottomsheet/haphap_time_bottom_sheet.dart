@@ -50,22 +50,26 @@ class _HapHapTimeBottomSheetState extends State<HapHapTimeBottomSheet> {
       onConfirm: () =>
           Navigator.of(context).pop(TimeOfDay(hour: _hour, minute: _minute)),
       content: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          HapHapPicker(
-            items: [for (final h in _hours) '${h.toString().padLeft(2, '0')}시'],
-            startIndex: _hour,
-            isInfinite: true,
-            onSelectedItemChanged: _handleHourChanged,
+          Expanded(
+            child: HapHapPicker(
+              items: [for (final h in _hours) '${h.toString().padLeft(2, '0')}시'],
+              startIndex: _hour,
+              isInfinite: true,
+              onSelectedItemChanged: _handleHourChanged,
+            ),
           ),
           const SizedBox(width: 24),
-          HapHapPicker(
-            items: [
-              for (final m in _minutes) '${m.toString().padLeft(2, '0')}분',
-            ],
-            startIndex: _minute,
-            isInfinite: true,
-            onSelectedItemChanged: _handleMinuteChanged,
+          Expanded(
+            child: HapHapPicker(
+              items: [
+                for (final m in _minutes) '${m.toString().padLeft(2, '0')}분',
+              ],
+              startIndex: _minute,
+              isInfinite: true,
+              onSelectedItemChanged: _handleMinuteChanged,
+            ),
           ),
         ],
       ),

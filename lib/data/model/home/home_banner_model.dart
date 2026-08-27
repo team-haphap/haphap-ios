@@ -1,19 +1,13 @@
 import '../../../domain/entity/home/home_banner_entity.dart';
 
+/// Android `BannerItemModel.kt`에 대응.
 class HomeBannerModel {
-  const HomeBannerModel({required this.title, required this.subtitle});
+  const HomeBannerModel({required this.id, required this.imageUrl});
 
-  factory HomeBannerModel.fromJson(Map<String, dynamic> json) {
-    return HomeBannerModel(
-      title: json['title'] as String,
-      subtitle: json['subtitle'] as String,
-    );
-  }
-
-  final String title;
-  final String subtitle;
+  final int id;
+  final String imageUrl;
 
   HomeBannerEntity toEntity() {
-    return HomeBannerEntity(title: title, subtitle: subtitle);
+    return HomeBannerEntity(id: id, imageUrl: imageUrl);
   }
 }

@@ -7,6 +7,7 @@ import '../../core/type/button_type.dart';
 import '../../core/widgets/button/haphap_basic_button.dart';
 import '../../core/widgets/haphap_nav_bar.dart' show AppNavTab;
 import '../../core/widgets/modal/haphap_dialog.dart';
+import '../jobdetail/job_detail_page.dart';
 import '../navigation/navigation_riverpod.dart';
 import 'passcard/register_pass_card_page.dart';
 import 'register_notifier.dart';
@@ -22,14 +23,19 @@ import 'widgets/register_top_bar.dart';
 
 /// Android `RegisterScreen.kt`에 대응.
 class RegisterPage extends ConsumerWidget {
-  const RegisterPage({super.key});
+  const RegisterPage({super.key, this.jobId});
+
+  /// JobDetail의 "등록하기"로 들어온 경우에만 값이 있고, 하단 탭을 직접
+  /// 눌러 들어오면 null.
+  final int? jobId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(registerProvider);
-    final notifier = ref.read(registerProvider.notifier);
+    final provider = registerProvider(jobId);
+    final state = ref.watch(provider);
+    final notifier = ref.read(provider.notifier);
 
-    ref.listen(registerProvider, (previous, next) {
+    ref.listen(provider, (previous, next) {
       final effect = next.sideEffect;
       if (effect != null && effect != previous?.sideEffect) {
         notifier.consumeSideEffect();
@@ -46,7 +52,7 @@ class RegisterPage extends ConsumerWidget {
             notifier.onChangeModalConfirmClick();
           },
         ).then((_) {
-          if (ref.read(registerProvider).isChangeModalVisible) {
+          if (ref.read(provider).isChangeModalVisible) {
             notifier.onChangeModalCancelClick();
           }
         });
@@ -77,7 +83,7 @@ class RegisterPage extends ConsumerWidget {
         children: [
           if (state.step < 5) ...[
             RegisterTopBar(
-              onBackClick: () => _onTopBarBackClick(ref, state.step),
+              onBackClick: () => _onTopBarBackClick(ref, notifier, state.step),
             ),
             if (state.step <= 3)
               RegisterProgressBar(progress: state.step, totalSteps: 3)
@@ -135,8 +141,7 @@ class RegisterPage extends ConsumerWidget {
     return '';
   }
 
-  void _onTopBarBackClick(WidgetRef ref, int step) {
-    final notifier = ref.read(registerProvider.notifier);
+  void _onTopBarBackClick(WidgetRef ref, RegisterNotifier notifier, int step) {
     if (step == 1) {
       ref.read(navigationProvider.notifier).setTab(AppNavTab.home);
     } else {
@@ -167,9 +172,10 @@ class RegisterPage extends ConsumerWidget {
     switch (effect) {
       case NavigateToHome():
         ref.read(navigationProvider.notifier).setTab(AppNavTab.home);
-      case NavigateToJobDetail():
-        // TODO: 공고 상세 화면이 생기면 해당 화면으로 이동.
-        ref.read(navigationProvider.notifier).setTab(AppNavTab.home);
+      case NavigateToJobDetail(:final jobId):
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => JobDetailPage(postingId: jobId)));
       case NavigateToPassCard(:final passCard):
         Navigator.of(context).push(
           MaterialPageRoute(

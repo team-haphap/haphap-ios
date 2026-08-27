@@ -68,11 +68,14 @@ flutter:
     - assets/images/
     - assets/images/home/
     - assets/images/register/
+    - assets/images/jobdetail/
+    - assets/images/mypage/
     - assets/icons/nav/
     - assets/icons/home/
     - assets/icons/common/
     - assets/icons/calendar/
     - assets/icons/register/
+    - assets/icons/jobdetail/
     - .env
 
   # An image asset can refer to one or more resolution-specific "variants", see

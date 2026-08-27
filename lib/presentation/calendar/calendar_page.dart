@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/type/year_month.dart';
 import '../../core/widgets/bottomsheet/haphap_date_bottom_sheet.dart';
+import '../jobdetail/job_detail_page.dart';
 import 'calendar_riverpod.dart';
 import 'widgets/calendar_bottom.dart';
 import 'widgets/calendar_grid.dart';
@@ -136,8 +137,13 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                       separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, index) => CalendarPostingCard(
                         posting: state.calendarPostings[index],
-                        // TODO: 공고 상세 화면 생기면 postingId로 이동.
-                        onTap: () {},
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => JobDetailPage(
+                              postingId: state.calendarPostings[index].id,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),

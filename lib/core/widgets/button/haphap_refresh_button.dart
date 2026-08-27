@@ -32,7 +32,7 @@ class _HapHapRefreshButtonState extends State<HapHapRefreshButton>
 
   void _handleTap() {
     _turnsTarget += 1;
-    _controller.animateTo(_turnsTarget, curve: Curves.easeInOut);
+    _controller.animateTo(_turnsTarget, curve: Curves.fastOutSlowIn);
     widget.onButtonClick();
   }
 

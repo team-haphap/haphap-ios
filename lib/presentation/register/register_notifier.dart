@@ -90,15 +90,16 @@ class RegisterState {
 }
 
 /// Android `RegisterViewModel.kt`에 대응.
-class RegisterNotifier extends Notifier<RegisterState> {
-  /// Android는 `Register(jobId)` route 인자로 받아 목록 로딩 후 자동
-  /// 선택한다. Flutter는 아직 공고 상세 화면이 없어 하단 탭에서 진입할
-  /// 때는 항상 null — 공고 상세 화면이 생기면 family provider로 바꿔서
-  /// 실제 jobId를 받도록 교체.
-  static const int? _jobId = null;
+///
+/// Android는 `Register(jobId)` route 인자로 받아 목록 로딩 후 자동
+/// 선택한다. Flutter는 라우팅 대신 family provider의 인자로 jobId를 받는다
+/// (JobDetail의 "등록하기"에서 넘어올 땐 실제 postingId, 하단 탭을 직접
+/// 눌러 들어올 땐 null — [NavigationPage] 참고).
+class RegisterNotifier extends FamilyNotifier<RegisterState, int?> {
+  int? get _jobId => arg;
 
   @override
-  RegisterState build() {
+  RegisterState build(int? arg) {
     Future.microtask(_loadAnnounceList);
     return const RegisterState();
   }

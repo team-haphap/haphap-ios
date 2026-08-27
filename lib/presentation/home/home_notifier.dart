@@ -48,7 +48,7 @@ class HomeState {
 class HomeNotifier extends Notifier<HomeState> {
   @override
   HomeState build() {
-    _loadAll();
+    Future.microtask(_loadAll);
     return const HomeState();
   }
 

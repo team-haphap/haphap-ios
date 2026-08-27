@@ -11,13 +11,11 @@ class _NavItemSpec {
     required this.tab,
     required this.label,
     required this.iconAsset,
-    this.iconSize = const Size(24, 24),
   });
 
   final AppNavTab tab;
   final String label;
   final String iconAsset;
-  final Size iconSize;
 }
 
 const _navItems = [
@@ -40,7 +38,6 @@ const _navItems = [
     tab: AppNavTab.calendar,
     label: '캘린더',
     iconAsset: 'assets/icons/nav/icn_calendar.svg',
-    iconSize: Size(16.8, 15.96),
   ),
   _NavItemSpec(
     tab: AppNavTab.my,
@@ -113,8 +110,8 @@ class _NavItem extends StatelessWidget {
               child: Center(
                 child: SvgPicture.asset(
                   spec.iconAsset,
-                  width: spec.iconSize.width,
-                  height: spec.iconSize.height,
+                  width: 24,
+                  height: 24,
                   colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
                 ),
               ),

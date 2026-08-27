@@ -1,7 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'haphap_toast.dart';
 import 'haphap_toast_visuals.dart';
+
+/// Android `MainScreen.kt`의 `TOAST_DURATION`(3000ms)에 대응 — 토스트는
+/// [HapHapToastVisuals.duration](항상 Indefinite)과 무관하게 항상 이 시간
+/// 뒤에 수동으로 닫힌다.
+const _toastAutoDismissDelay = Duration(milliseconds: 3000);
+
+Timer? _dismissTimer;
 
 /// Android `LocalToastTrigger`에 대응.
 ///
@@ -20,6 +29,7 @@ void showHapHapToast(HapHapToastVisuals visuals) {
   final messengerState = haphapScaffoldMessengerKey.currentState;
   if (messengerState == null) return;
 
+  _dismissTimer?.cancel();
   messengerState
     ..hideCurrentSnackBar()
     ..showSnackBar(
@@ -40,4 +50,8 @@ void showHapHapToast(HapHapToastVisuals visuals) {
         ),
       ),
     );
+
+  _dismissTimer = Timer(_toastAutoDismissDelay, () {
+    haphapScaffoldMessengerKey.currentState?.hideCurrentSnackBar();
+  });
 }

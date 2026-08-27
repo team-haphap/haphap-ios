@@ -1,0 +1,65 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+import '../../../core/constants/app_colors.dart';
+import '../../../core/extensions/no_ripple_clickable.dart';
+
+/// Android `JobDetailTopBar.kt`에 대응.
+class JobDetailTopBar extends StatelessWidget {
+  const JobDetailTopBar({
+    super.key,
+    required this.onBackClick,
+    required this.onAlarmClick,
+    required this.onMoreClick,
+    this.isAlarmActive = false,
+  });
+
+  final VoidCallback onBackClick;
+  final VoidCallback onAlarmClick;
+  final VoidCallback onMoreClick;
+  final bool isAlarmActive;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      color: AppColors.white,
+      padding: const EdgeInsets.only(left: 12),
+      child: Row(
+        children: [
+          NoRippleClickable(
+            onTap: onBackClick,
+            child: SvgPicture.asset(
+              'assets/icons/calendar/icn_chevron_left_30.svg',
+              width: 30,
+              height: 30,
+              colorFilter: const ColorFilter.mode(
+                AppColors.gray800,
+                BlendMode.srcIn,
+              ),
+            ),
+          ),
+          const Spacer(),
+          NoRippleClickable(
+            onTap: onAlarmClick,
+            child: SvgPicture.asset(
+              isAlarmActive
+                  ? 'assets/icons/jobdetail/icn_alarm_selected_44.svg'
+                  : 'assets/icons/jobdetail/icn_alarm_default_44.svg',
+              width: 44,
+              height: 44,
+            ),
+          ),
+          NoRippleClickable(
+            onTap: onMoreClick,
+            child: SvgPicture.asset(
+              'assets/icons/jobdetail/icn_more_44.svg',
+              width: 44,
+              height: 44,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -7,14 +7,6 @@ class HomeSummaryModel {
     required this.announcedTodayCount,
   });
 
-  factory HomeSummaryModel.fromJson(Map<String, dynamic> json) {
-    return HomeSummaryModel(
-      sharedResultCount: json['sharedResultCount'] as int,
-      ongoingJobCount: json['ongoingJobCount'] as int,
-      announcedTodayCount: json['announcedTodayCount'] as int,
-    );
-  }
-
   final int sharedResultCount;
   final int ongoingJobCount;
   final int announcedTodayCount;

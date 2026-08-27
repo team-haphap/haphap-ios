@@ -20,6 +20,12 @@ final registerRepositoryProvider = Provider<RegisterRepository>(
   (ref) => RegisterRepositoryImpl(ref.read(_registerDataSourceProvider)),
 );
 
-final registerProvider = NotifierProvider<RegisterNotifier, RegisterState>(
-  RegisterNotifier.new,
-);
+final registerProvider =
+    NotifierProvider.family<RegisterNotifier, RegisterState, int?>(
+      RegisterNotifier.new,
+    );
+
+/// [NavigationPage]가 등록 탭에 어떤 jobId로 진입할지 저장해두는 값.
+/// JobDetail의 "등록하기"에서 넘어올 때만 postingId로 세팅되고, 하단 탭을
+/// 직접 누르면 null로 리셋된다.
+final registerEntryJobIdProvider = StateProvider<int?>((ref) => null);

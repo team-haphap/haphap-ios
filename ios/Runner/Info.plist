@@ -49,6 +49,14 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<!-- 카카오 로그인 콜백 URL이 Flutter 딥링크 라우터로 잘못 넘어가 존재하지
+	     않는 라우트를 찾다가 죽는 문제 방지. 카카오 SDK 플러그인이
+	     `application(open:)`에서 자체 처리 후 항상 false를 반환하는데(다른
+	     플러그인 방해 방지 목적), Flutter가 이를 "아무도 처리 안 함"으로
+	     오인해 Navigator로 라우팅을 시도하면서 발생하던 문제. 이 앱은
+	     Flutter 딥링크 라우팅 자체를 쓰지 않으므로 꺼도 안전하다. -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 	<!-- Kakao Login -->
 	<key>CFBundleURLTypes</key>
 	<array>

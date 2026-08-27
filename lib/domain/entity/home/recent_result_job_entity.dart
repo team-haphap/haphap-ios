@@ -3,6 +3,8 @@ import 'job_category.dart';
 /// "최근 결과가 올라온 공고" 카드.
 class RecentResultJobEntity {
   const RecentResultJobEntity({
+    required this.id,
+    required this.imageUrl,
     required this.company,
     required this.title,
     required this.category,
@@ -10,6 +12,8 @@ class RecentResultJobEntity {
     required this.dDay,
   });
 
+  final int id;
+  final String imageUrl;
   final String company;
   final String title;
   final JobCategory category;
