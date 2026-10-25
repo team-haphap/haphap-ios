@@ -18,6 +18,6 @@ FirebaseOptions? haphapFirebaseOptions() {
     messagingSenderId: '545796666079',
     projectId: 'haphap-a62a7',
     storageBucket: 'haphap-a62a7.firebasestorage.app',
-    iosBundleId: 'com.haphap.app',
+    iosBundleId: 'org.sopt.haphap',
   );
 }

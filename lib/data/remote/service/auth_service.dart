@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../dto/auth/apple_login_request_dto.dart';
 import '../dto/auth/kakao_login_request_dto.dart';
 import '../dto/auth/kakao_login_response_dto.dart';
 import '../dto/auth/reissue_response_dto.dart';
@@ -16,6 +17,20 @@ class AuthService {
   ) async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/api/v1/auth/kakao',
+      data: request.toJson(),
+    );
+    return BaseResponse.fromJson(
+      response.data!,
+      KakaoLoginResponseDto.fromJson,
+    );
+  }
+
+  /// 애플 로그인도 카카오와 같은 `AuthResponse`를 돌려준다.
+  Future<BaseResponse<KakaoLoginResponseDto>> appleLogin(
+    AppleLoginRequestDto request,
+  ) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/v1/auth/apple',
       data: request.toJson(),
     );
     return BaseResponse.fromJson(

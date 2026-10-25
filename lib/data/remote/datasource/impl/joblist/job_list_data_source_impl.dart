@@ -9,9 +9,7 @@ class JobListDataSourceImpl implements JobListDataSource {
   final JobListService _jobListService;
 
   @override
-  Future<BaseResponse<JobListResponseDto>> getJobList(
-    List<String>? category,
-  ) {
+  Future<BaseResponse<JobListResponseDto>> getJobList(List<String>? category) {
     return _jobListService.getJobList(category);
   }
 }

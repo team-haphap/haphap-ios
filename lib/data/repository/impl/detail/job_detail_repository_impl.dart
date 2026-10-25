@@ -30,9 +30,7 @@ class JobDetailRepositoryImpl implements JobDetailRepository {
   }
 
   @override
-  Future<Result<List<JobStepModel>>> getJobPostingStageStatuses(
-    int postingId,
-  ) {
+  Future<Result<List<JobStepModel>>> getJobPostingStageStatuses(int postingId) {
     return runCatchingAsync(() async {
       final response = await _dataSource.getJobPostingStageStatuses(postingId);
       return response.checkData().toJobStepModels();

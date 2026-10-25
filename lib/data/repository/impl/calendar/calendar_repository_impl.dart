@@ -21,9 +21,7 @@ class CalendarRepositoryImpl implements CalendarRepository {
   }
 
   @override
-  Future<Result<List<CalendarPostingModel>>> getCalendarPostings(
-    String date,
-  ) {
+  Future<Result<List<CalendarPostingModel>>> getCalendarPostings(String date) {
     return runCatchingAsync(() async {
       final response = await _dataSource.getCalendarPostings(date);
       final dto = response.checkData();

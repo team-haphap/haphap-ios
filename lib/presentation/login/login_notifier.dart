@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../core/fcm/fcm_riverpod.dart';
 import '../../core/util/result.dart';
@@ -103,19 +104,80 @@ class LoginNotifier extends Notifier<LoginState> {
           );
         case Err(:final error):
           _logFailure(error);
-          _onKakaoLoginFailure(_failureMessageOf(error));
+          _onLoginFailure(_failureMessageOf(error));
       }
     } on _KakaoLoginCancelled {
       state = state.copyWith(loginUiState: const LoginUiStateIdle());
     } on _KakaoLoginNetworkError {
-      _onKakaoLoginFailure();
+      _onLoginFailure();
     } catch (e) {
       debugPrint('카카오 로그인 실패: $e');
-      _onKakaoLoginFailure();
+      _onLoginFailure();
     }
   }
 
-  void _onKakaoLoginFailure([String message = _loginFailureMessage]) {
+  /// iOS 전용 애플 로그인. 애플 인증 → `POST /api/v1/auth/apple` 뒤로는
+  /// 카카오와 같은 흐름(디바이스 등록 → 가입완료/홈 이동)을 탄다.
+  Future<void> loginWithApple() async {
+    if (state.loginUiState is LoginUiStateLoading) return;
+    state = state.copyWith(loginUiState: const LoginUiStateLoading());
+
+    try {
+      final credential = await SignInWithApple.getAppleIDCredential(
+        scopes: [
+          AppleIDAuthorizationScopes.email,
+          AppleIDAuthorizationScopes.fullName,
+        ],
+      );
+      final identityToken = credential.identityToken;
+      if (identityToken == null) {
+        _onLoginFailure();
+        return;
+      }
+
+      final result = await ref
+          .read(authRepositoryProvider)
+          .postAppleLogin(
+            identityToken: identityToken,
+            authorizationCode: credential.authorizationCode,
+            name: _appleFullName(credential),
+          );
+
+      switch (result) {
+        case Ok(:final value):
+          await ref.read(alarmRepositoryProvider).registerDeviceId();
+          state = state.copyWith(
+            loginUiState: const LoginUiStateSuccess(),
+            userName: value.name,
+            isNewUser: value.isNewUser,
+          );
+        case Err(:final error):
+          _logFailure(error);
+          _onLoginFailure(_failureMessageOf(error));
+      }
+    } on SignInWithAppleAuthorizationException catch (e) {
+      if (e.code == AuthorizationErrorCode.canceled) {
+        state = state.copyWith(loginUiState: const LoginUiStateIdle());
+        return;
+      }
+      debugPrint('애플 로그인 실패: $e');
+      _onLoginFailure();
+    } catch (e) {
+      debugPrint('애플 로그인 실패: $e');
+      _onLoginFailure();
+    }
+  }
+
+  /// 애플은 최초 로그인 때만 이름을 준다. 한국식으로 성+이름을 붙인다.
+  String? _appleFullName(AuthorizationCredentialAppleID credential) {
+    final name = [
+      credential.familyName,
+      credential.givenName,
+    ].whereType<String>().join().trim();
+    return name.isEmpty ? null : name;
+  }
+
+  void _onLoginFailure([String message = _loginFailureMessage]) {
     state = state.copyWith(loginUiState: const LoginUiStateFailure());
     showHapHapToast(HapHapToastVisuals(message: message, isAlarm: false));
   }
@@ -187,11 +249,11 @@ class LoginNotifier extends Notifier<LoginState> {
   void _logFailure(Object error) {
     if (error is DioException) {
       debugPrint(
-        '카카오 로그인 실패: HTTP ${error.response?.statusCode} '
+        '로그인 실패: HTTP ${error.response?.statusCode} '
         'body=${error.response?.data}',
       );
     } else {
-      debugPrint('카카오 로그인 실패: $error');
+      debugPrint('로그인 실패: $error');
     }
   }
 }

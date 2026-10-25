@@ -17,7 +17,9 @@ class SearchRepositoryImpl implements SearchRepository {
 
   @override
   Future<Result<void>> saveRecentSearchItem(String searchText) {
-    return runCatchingAsync(() => _localDataSource.setSearchKeyword(searchText));
+    return runCatchingAsync(
+      () => _localDataSource.setSearchKeyword(searchText),
+    );
   }
 
   @override

@@ -2,20 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>remote-notification</string>
-	</array>
-	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>합격 카드를 사진첩에 저장하기 위해 사진 접근 권한이 필요해요.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>합격 카드를 HapHap 앨범에 저장하기 위해 사진 접근 권한이 필요해요.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Haphap Ios</string>
+	<string>HapHap</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -30,10 +22,33 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>kakao$(KAKAO_NATIVE_APP_KEY)</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>kakaokompassauth</string>
+		<string>kakaolink</string>
+		<string>kakaotalk-5.9.7</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>합격 카드를 사진첩에 저장하기 위해 사진 접근 권한이 필요해요.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>합격 카드를 HapHap 앨범에 저장하기 위해 사진 접근 권한이 필요해요.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -57,31 +72,9 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
-	<!-- 카카오 로그인 콜백 URL이 Flutter 딥링크 라우터로 잘못 넘어가 존재하지
-	     않는 라우트를 찾다가 죽는 문제 방지. 카카오 SDK 플러그인이
-	     `application(open:)`에서 자체 처리 후 항상 false를 반환하는데(다른
-	     플러그인 방해 방지 목적), Flutter가 이를 "아무도 처리 안 함"으로
-	     오인해 Navigator로 라우팅을 시도하면서 발생하던 문제. 이 앱은
-	     Flutter 딥링크 라우팅 자체를 쓰지 않으므로 꺼도 안전하다. -->
-	<key>FlutterDeepLinkingEnabled</key>
-	<false/>
-	<!-- Kakao Login -->
-	<key>CFBundleURLTypes</key>
+	<key>UIBackgroundModes</key>
 	<array>
-		<dict>
-			<key>CFBundleTypeRole</key>
-			<string>Editor</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>kakao$(KAKAO_NATIVE_APP_KEY)</string>
-			</array>
-		</dict>
-	</array>
-	<key>LSApplicationQueriesSchemes</key>
-	<array>
-		<string>kakaokompassauth</string>
-		<string>kakaolink</string>
-		<string>kakaotalk-5.9.7</string>
+		<string>remote-notification</string>
 	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>

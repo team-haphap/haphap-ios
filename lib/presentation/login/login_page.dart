@@ -41,8 +41,8 @@ class LoginPage extends ConsumerWidget {
           LoginUiStateIdle() || LoginUiStateFailure() => _LoginContent(
             onKakaoLoginClick: () =>
                 ref.read(loginProvider.notifier).loginWithKakao(),
-            // 애플 로그인 연동(`/api/v1/auth/apple`)은 아직 붙이지 않았다 — 버튼만 있다.
-            onAppleLoginClick: () {},
+            onAppleLoginClick: () =>
+                ref.read(loginProvider.notifier).loginWithApple(),
           ),
         },
       ),
