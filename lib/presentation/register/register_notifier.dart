@@ -95,7 +95,7 @@ class RegisterState {
 /// 선택한다. Flutter는 라우팅 대신 family provider의 인자로 jobId를 받는다
 /// (JobDetail의 "등록하기"에서 넘어올 땐 실제 postingId, 하단 탭을 직접
 /// 눌러 들어올 땐 null — [NavigationPage] 참고).
-class RegisterNotifier extends FamilyNotifier<RegisterState, int?> {
+class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
   int? get _jobId => arg;
 
   @override

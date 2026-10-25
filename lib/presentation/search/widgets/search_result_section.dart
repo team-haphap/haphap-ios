@@ -77,7 +77,8 @@ class _SearchResultSectionState extends State<SearchResultSection> {
         Expanded(
           child: !showGrid
               ? const SizedBox.shrink()
-              : widget.searchResultList.isEmpty
+              // Android는 Empty 상태(성공했는데 비었음)에서만 빈 화면을 띄운다.
+              : uiState is UiStateSuccess && widget.searchResultList.isEmpty
               ? const Padding(
                   padding: EdgeInsets.only(top: 186),
                   child: SearchIconEmpty(text: '검색 결과가 없습니다'),
@@ -132,7 +133,7 @@ class _SearchResultCard extends StatelessWidget {
     return HapHapCard(
       type: CardType.small,
       imageUrl: job.imageUrl,
-      text: job.category.label,
+      category: job.category,
       stage: job.stage,
       dDay: job.dDay,
       company: job.companyName,

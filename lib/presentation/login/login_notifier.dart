@@ -6,8 +6,20 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 
+import '../../core/fcm/fcm_riverpod.dart';
 import '../../core/util/result.dart';
+import '../../core/widgets/toast/haphap_toast_trigger.dart';
+import '../../core/widgets/toast/haphap_toast_visuals.dart';
 import 'login_riverpod.dart';
+
+// iOS 디자인(로그인 섹션)의 실패 토스트 문구.
+const _loginFailureMessage = '로그인에 실패했어요. 다시 시도해주세요.';
+const _signUpFailureMessage = '가입을 완료하지 못했어요. 다시 시도해주세요.';
+const _alreadyRegisteredMessage = '이미 가입된 계정이 있어요.';
+
+/// 신규 가입 시 필수 동의항목(이메일/이름)을 거부해 가입이 안 된 경우의 서버 code.
+const _signUpFailureCodes = {'EMAIL_REQUIRED', 'NAME_REQUIRED'};
+const _httpConflict = 409;
 
 /// Android `LoginContract.kt`에 대응.
 sealed class LoginUiState {
@@ -32,22 +44,30 @@ class LoginUiStateFailure extends LoginUiState {
 
 /// Android `LoginContract.State`에 대응.
 ///
-/// `SideEffect.NavigateToSignUpComplete`는 별도 채널 대신 [userName]
-/// 필드로 state에 실어 보낸다 — `loginUiState`가 [LoginUiStateSuccess]로
-/// 바뀔 때 `ref.listen`에서 이 값을 읽어 한 번만 내비게이션하면 된다.
+/// `SideEffect.NavigateToSignUpComplete`/`NavigateToHome`은 별도 채널 대신
+/// [userName]/[isNewUser] 필드로 state에 실어 보낸다 — `loginUiState`가
+/// [LoginUiStateSuccess]로 바뀔 때 `ref.listen`에서 이 값을 읽어 한 번만
+/// 내비게이션하면 된다. `OnShowToast`는 전역 [showHapHapToast]를 바로 호출한다.
 class LoginState {
   const LoginState({
     this.loginUiState = const LoginUiStateIdle(),
     this.userName,
+    this.isNewUser = false,
   });
 
   final LoginUiState loginUiState;
   final String? userName;
+  final bool isNewUser;
 
-  LoginState copyWith({LoginUiState? loginUiState, String? userName}) {
+  LoginState copyWith({
+    LoginUiState? loginUiState,
+    String? userName,
+    bool? isNewUser,
+  }) {
     return LoginState(
       loginUiState: loginUiState ?? this.loginUiState,
       userName: userName ?? this.userName,
+      isNewUser: isNewUser ?? this.isNewUser,
     );
   }
 }
@@ -56,10 +76,9 @@ class LoginState {
 /// 로그인을 처리한다:
 /// - 카카오톡 앱전환 로그인은 "취소"/"네트워크 오류"가 아닌 다른 에러일
 ///   때만 브라우저 계정 로그인으로 폴백한다.
-/// - 취소/네트워크 오류/기타 실패 모두 사용자에게 별도 에러 메시지를
-///   보여주지 않는다(안드로이드 LoginScreen도 Idle과 Failure를 똑같이
-///   렌더링하고, 취소/네트워크 오류는 그냥 무시함) — 실패 내역은
-///   `debugPrint`로만 남긴다.
+/// - 취소는 조용히 Idle로 돌아가고, 네트워크 오류/기타 실패는 Failure로
+///   바꾼 뒤 "로그인에 실패했어요" 토스트를 띄운다(Android
+///   `onKakaoLoginCancel`/`onKakaoLoginFailure`).
 class LoginNotifier extends Notifier<LoginState> {
   @override
   LoginState build() => const LoginState();
@@ -76,23 +95,43 @@ class LoginNotifier extends Notifier<LoginState> {
 
       switch (result) {
         case Ok(:final value):
-          // TODO: FCM 붙이면 여기서 alarmRepository.registerDeviceId() 호출.
+          await ref.read(alarmRepositoryProvider).registerDeviceId();
           state = state.copyWith(
             loginUiState: const LoginUiStateSuccess(),
             userName: value.name,
+            isNewUser: value.isNewUser,
           );
         case Err(:final error):
           _logFailure(error);
-          state = state.copyWith(loginUiState: const LoginUiStateFailure());
+          _onKakaoLoginFailure(_failureMessageOf(error));
       }
     } on _KakaoLoginCancelled {
       state = state.copyWith(loginUiState: const LoginUiStateIdle());
     } on _KakaoLoginNetworkError {
-      state = state.copyWith(loginUiState: const LoginUiStateIdle());
+      _onKakaoLoginFailure();
     } catch (e) {
       debugPrint('카카오 로그인 실패: $e');
-      state = state.copyWith(loginUiState: const LoginUiStateFailure());
+      _onKakaoLoginFailure();
     }
+  }
+
+  void _onKakaoLoginFailure([String message = _loginFailureMessage]) {
+    state = state.copyWith(loginUiState: const LoginUiStateFailure());
+    showHapHapToast(HapHapToastVisuals(message: message, isAlarm: false));
+  }
+
+  /// 서버 실패 응답(`FailureResponse`의 status/code)으로 토스트 문구를 고른다.
+  /// - 필수 동의항목 미동의(400 EMAIL_REQUIRED / NAME_REQUIRED) → 가입 실패
+  /// - 이미 다른 방식으로 가입된 계정(409) → 이미 가입된 계정
+  /// - 그 외 → 로그인 실패
+  String _failureMessageOf(Object error) {
+    if (error is! DioException) return _loginFailureMessage;
+    final response = error.response;
+    if (response?.statusCode == _httpConflict) return _alreadyRegisteredMessage;
+    final data = response?.data;
+    final code = data is Map ? data['code'] : null;
+    if (_signUpFailureCodes.contains(code)) return _signUpFailureMessage;
+    return _loginFailureMessage;
   }
 
   Future<OAuthToken> _issueKakaoAccessToken() async {

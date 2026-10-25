@@ -12,8 +12,8 @@ class JobDetailReportEmpty extends StatelessWidget {
   Widget build(BuildContext context) {
     return ColoredBox(
       color: AppColors.white,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 32),
+      child: SizedBox(
+        width: double.infinity,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

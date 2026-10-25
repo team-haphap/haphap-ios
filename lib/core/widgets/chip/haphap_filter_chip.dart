@@ -39,7 +39,7 @@ class HapHapFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final backgroundColor = isFilterSelected
-        ? AppColors.primary100
+        ? AppColors.gray600
         : AppColors.gray100;
     final contentColor = isFilterSelected ? AppColors.white : AppColors.gray500;
     final textStyle = isFilterSelected
@@ -54,7 +54,6 @@ class HapHapFilterChip extends StatelessWidget {
           color: backgroundColor,
           borderRadius: BorderRadius.circular(100),
         ),
-        alignment: Alignment.center,
         child: switch (content) {
           FilterChipIconContent(:final iconAsset) => SvgPicture.asset(
             iconAsset,

@@ -15,14 +15,4 @@ class AuthDataSourceImpl implements AuthDataSource {
   ) {
     return _authService.kakaoLogin(requestDto);
   }
-
-  @override
-  Future<BaseResponse<KakaoLoginResponseDto>> reissue(String refreshToken) {
-    return _authService.reissue(refreshToken);
-  }
-
-  @override
-  Future<void> logout() {
-    return _authService.logout();
-  }
 }

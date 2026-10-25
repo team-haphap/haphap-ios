@@ -16,11 +16,11 @@ class KakaoLoginButton extends StatelessWidget {
       onTap: onPressed,
       child: Container(
         width: double.infinity,
+        height: 46,
         decoration: BoxDecoration(
           color: AppColors.yellow,
           borderRadius: BorderRadius.circular(8),
         ),
-        padding: const EdgeInsets.symmetric(vertical: 13),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

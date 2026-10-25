@@ -6,10 +6,9 @@ import '../../core/constants/app_text_styles.dart';
 import '../../core/type/button_type.dart';
 import '../../core/widgets/button/haphap_basic_button.dart';
 import '../../core/widgets/button/haphap_refresh_button.dart';
-import '../../core/widgets/haphap_nav_bar.dart' show AppNavTab;
 import '../../core/widgets/image/url_image.dart';
-import '../navigation/navigation_riverpod.dart';
-import '../register/register_riverpod.dart';
+import '../../core/widgets/toast/toast_bottom_inset.dart';
+import '../register/register_page.dart';
 import 'job_detail_riverpod.dart';
 import 'job_detail_side_effect.dart';
 import 'type/job_result_card_type.dart';
@@ -40,9 +39,12 @@ class JobDetailPage extends ConsumerWidget {
       if (effect != null && effect != previous?.sideEffect) {
         notifier.consumeSideEffect();
         if (effect is NavigateToRegister) {
-          ref.read(registerEntryJobIdProvider.notifier).state = effect.postingId;
-          Navigator.of(context).pop();
-          ref.read(navigationProvider.notifier).setTab(AppNavTab.register);
+          // Android `navigateToRegisterFromJobDetail` — 상세 위에 등록 화면을 띄운다.
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => RegisterPage(jobId: effect.postingId),
+            ),
+          );
         }
       }
     });
@@ -57,7 +59,13 @@ class JobDetailPage extends ConsumerWidget {
         child: SafeArea(
           bottom: false,
           child: JobDetailTopBar(
-            onBackClick: () => Navigator.of(context).pop(),
+            // Android `dropUnlessResumed`에 대응 — 전환 애니메이션 중 연타로
+            // 아래 화면까지 pop되지 않도록 현재 route일 때만 닫는다.
+            onBackClick: () {
+              if (ModalRoute.of(context)?.isCurrent ?? false) {
+                Navigator.of(context).pop();
+              }
+            },
             onAlarmClick: notifier.onAlarmClick,
             onMoreClick: () {},
             isAlarmActive: state.isAlarmActive,
@@ -71,11 +79,13 @@ class JobDetailPage extends ConsumerWidget {
             width: double.infinity,
             color: AppColors.white,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            child: HapHapBasicButton(
-              text: '등록하기',
-              textStyle: AppTextStyles.bodyBold18,
-              colorType: const HapHapButtonTypePrimary(),
-              onClick: notifier.onRegisterClick,
+            child: ToastBottomInset(
+              child: HapHapBasicButton(
+                text: '등록하기',
+                textStyle: AppTextStyles.bodyBold18,
+                colorType: const HapHapButtonTypePrimary(),
+                onClick: notifier.onRegisterClick,
+              ),
             ),
           ),
         ),

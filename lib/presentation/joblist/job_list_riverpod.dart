@@ -20,6 +20,7 @@ final jobListRepositoryProvider = Provider<JobListRepository>(
   (ref) => JobListRepositoryImpl(ref.read(_jobListDataSourceProvider)),
 );
 
-final jobListProvider = NotifierProvider<JobListNotifier, JobListState>(
-  JobListNotifier.new,
-);
+final jobListProvider =
+    NotifierProvider.autoDispose<JobListNotifier, JobListState>(
+      JobListNotifier.new,
+    );

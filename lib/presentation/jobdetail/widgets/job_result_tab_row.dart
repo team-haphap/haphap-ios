@@ -18,20 +18,21 @@ class JobResultTabRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 36,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        itemCount: stages.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          return HapHapFilterChip(
-            content: FilterChipTextContent(stages[index].stageName),
-            isFilterSelected: index == selectedStage,
-            onFilterClick: () => onStageClick(index),
-          );
-        },
+    // Android `LazyRow`처럼 높이는 내용에 맞춘다.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        children: [
+          for (var index = 0; index < stages.length; index++) ...[
+            if (index > 0) const SizedBox(width: 8),
+            HapHapFilterChip(
+              content: FilterChipTextContent(stages[index].stageName),
+              isFilterSelected: index == selectedStage,
+              onFilterClick: () => onStageClick(index),
+            ),
+          ],
+        ],
       ),
     );
   }

@@ -73,7 +73,7 @@ class JobDetailState {
 }
 
 /// Android `JobDetailViewModel.kt`에 대응.
-class JobDetailNotifier extends FamilyNotifier<JobDetailState, int> {
+class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
   int get _postingId => arg;
 
   @override

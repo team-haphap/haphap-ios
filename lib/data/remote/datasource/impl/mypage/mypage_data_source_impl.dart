@@ -1,5 +1,7 @@
 import '../../../../remote/service/mypage_service.dart';
 import '../../../dto/base_response.dart';
+import '../../../dto/mypage/leave_request_dto.dart';
+import '../../../dto/mypage/logout_request_dto.dart';
 import '../../../dto/mypage/mypage_response_dto.dart';
 import '../../api/mypage/mypage_data_source.dart';
 
@@ -11,5 +13,15 @@ class MyPageDataSourceImpl implements MyPageDataSource {
   @override
   Future<BaseResponse<MyPageResponseDto>> getMyPage() {
     return _myPageService.getMyPage();
+  }
+
+  @override
+  Future<void> deleteMember(LeaveRequestDto requestDto) {
+    return _myPageService.deleteMember(requestDto);
+  }
+
+  @override
+  Future<void> postLogout(LogoutRequestDto requestDto) {
+    return _myPageService.logout(requestDto);
   }
 }

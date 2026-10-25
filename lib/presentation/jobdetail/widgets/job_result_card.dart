@@ -18,12 +18,17 @@ class JobResultCard extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Image.asset(type.imageAsset, width: double.infinity, fit: BoxFit.fitWidth),
+          Image.asset(
+            type.imageAsset,
+            width: double.infinity,
+            fit: BoxFit.fitWidth,
+          ),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppColors.white,
+            color: AppColors.white,
+            // Android `Modifier.border`처럼 테두리는 위에 그려지고 자리를 차지하지 않는다.
+            foregroundDecoration: BoxDecoration(
               border: Border.all(color: AppColors.gray100, width: 1),
               borderRadius: const BorderRadius.only(
                 bottomLeft: Radius.circular(8),

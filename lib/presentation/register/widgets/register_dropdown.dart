@@ -94,15 +94,17 @@ class _RegisterDropDownState extends State<RegisterDropDown> {
               borderRadius: BorderRadius.circular(10),
             ),
             child: ListView.separated(
+              padding: EdgeInsets.zero,
               itemCount: widget.items.length,
               separatorBuilder: (_, _) => const SizedBox(height: 4),
               itemBuilder: (context, index) {
                 final item = widget.items[index];
                 final isSelected = item.id == selected?.id;
-                final style = (isSelected
-                        ? RegisterDropDownItemType.selected
-                        : RegisterDropDownItemType.unselected)
-                    .toStyle();
+                final style =
+                    (isSelected
+                            ? RegisterDropDownItemType.selected
+                            : RegisterDropDownItemType.unselected)
+                        .toStyle();
 
                 return NoRippleClickable(
                   onTap: () {

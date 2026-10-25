@@ -6,8 +6,4 @@ abstract class AuthDataSource {
   Future<BaseResponse<KakaoLoginResponseDto>> postKakaoLogin(
     KakaoLoginRequestDto requestDto,
   );
-
-  Future<BaseResponse<KakaoLoginResponseDto>> reissue(String refreshToken);
-
-  Future<void> logout();
 }

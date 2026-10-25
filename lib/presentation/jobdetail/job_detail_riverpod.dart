@@ -31,7 +31,5 @@ final viewCountRepositoryProvider = Provider<ViewCountRepository>(
   (ref) => ViewCountRepositoryImpl(ref.read(_viewCountServiceProvider)),
 );
 
-final jobDetailProvider =
-    NotifierProvider.family<JobDetailNotifier, JobDetailState, int>(
-      JobDetailNotifier.new,
-    );
+final jobDetailProvider = NotifierProvider.autoDispose
+    .family<JobDetailNotifier, JobDetailState, int>(JobDetailNotifier.new);

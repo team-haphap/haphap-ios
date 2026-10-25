@@ -14,15 +14,21 @@ class HomeBannerListDto {
 }
 
 class HomeBannerItemDto {
-  const HomeBannerItemDto({required this.imageUrl, required this.displayOrder});
+  const HomeBannerItemDto({
+    required this.imageUrl,
+    required this.displayOrder,
+    this.linkUrl,
+  });
 
   factory HomeBannerItemDto.fromJson(Map<String, dynamic> json) {
     return HomeBannerItemDto(
       imageUrl: json['imageUrl'] as String,
       displayOrder: json['displayOrder'] as int,
+      linkUrl: json['linkUrl'] as String?,
     );
   }
 
   final String imageUrl;
   final int displayOrder;
+  final String? linkUrl;
 }

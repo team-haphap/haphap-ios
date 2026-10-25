@@ -33,7 +33,7 @@ class JobListState {
 }
 
 /// Android `JobListViewModel.kt`에 대응.
-class JobListNotifier extends Notifier<JobListState> {
+class JobListNotifier extends AutoDisposeNotifier<JobListState> {
   @override
   JobListState build() {
     Future.microtask(getJobList);
@@ -56,13 +56,20 @@ class JobListNotifier extends Notifier<JobListState> {
     final category = state.selectedCategories.isEmpty
         ? null
         : state.selectedCategories.map((c) => c.label).toList();
-    final result = await ref.read(jobListRepositoryProvider).getJobList(category);
+    final result = await ref
+        .read(jobListRepositoryProvider)
+        .getJobList(category);
 
     switch (result) {
       case Ok(:final value):
-        state = state.copyWith(jobList: value, jobListUiState: UiStateSuccess(value));
+        state = state.copyWith(
+          jobList: value,
+          jobListUiState: UiStateSuccess(value),
+        );
       case Err(:final error):
-        state = state.copyWith(jobListUiState: UiStateFailure(error.toString()));
+        state = state.copyWith(
+          jobListUiState: UiStateFailure(error.toString()),
+        );
     }
   }
 }

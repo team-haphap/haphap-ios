@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_text_styles.dart';
 
-/// 휠 한 줄의 높이. [HapHapBottomSheet]가 가운데 강조 배경 높이를 맞출 때도 쓴다.
-const double kPickerItemExtent = 44;
+/// 휠 한 줄의 높이. Android처럼 body.sb18(18 × 1.4) 텍스트에 위아래 12씩 패딩.
+/// [HapHapBottomSheet]가 가운데 강조 배경 높이를 맞출 때도 쓴다.
+const double kPickerItemExtent = 18 * 1.4 + 24;
 
 /// [HapHapPicker]를 외부에서 프로그래밍적으로 스크롤시키기 위한 핸들.
 ///
@@ -121,13 +122,28 @@ class _HapHapPickerState extends State<HapHapPicker> {
   Widget build(BuildContext context) {
     if (widget.items.isEmpty) return const SizedBox.shrink();
 
+    // Android처럼 휠 너비는 가장 긴 아이템 텍스트 너비에 맞춘다.
+    final textScaler = MediaQuery.textScalerOf(context);
+    final maxItemWidth = widget.items
+        .map(
+          (item) => (TextPainter(
+            text: TextSpan(text: item, style: AppTextStyles.bodySemiBold18),
+            maxLines: 1,
+            textDirection: TextDirection.ltr,
+            textScaler: textScaler,
+          )..layout()).width,
+        )
+        .reduce((a, b) => a > b ? a : b);
+
     return SizedBox(
+      width: maxItemWidth.ceilToDouble(),
       height: widget.itemExtent * widget.visibleItemsCount,
       child: ListWheelScrollView.useDelegate(
         controller: _scrollController,
         itemExtent: widget.itemExtent,
-        perspective: 0.003,
-        diameterRatio: 1.8,
+        // Android LazyColumn처럼 곡면 없이 평평하게 보이도록 한다.
+        perspective: 0.0001,
+        diameterRatio: 1000,
         physics: const FixedExtentScrollPhysics(),
         onSelectedItemChanged: _handleSelectedItemChanged,
         childDelegate: widget.isInfinite

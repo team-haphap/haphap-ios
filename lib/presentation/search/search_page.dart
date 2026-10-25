@@ -29,6 +29,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   final _controller = TextEditingController();
   Timer? _debounce;
 
+  /// Android `distinctUntilChanged()`에 대응 — 커서 이동처럼 글자가 그대로인
+  /// 변경은 무시한다.
+  String _lastQueriedText = '';
+
   @override
   void initState() {
     super.initState();
@@ -39,6 +43,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     _debounce?.cancel();
     final text = _controller.text;
     _debounce = Timer(_searchDebounce, () {
+      if (text == _lastQueriedText) return;
+      _lastQueriedText = text;
       ref.read(searchProvider.notifier).onQueryChanged(text);
     });
   }

@@ -40,7 +40,11 @@ class SearchingSection extends StatelessWidget {
                     item: item,
                     onTap: () => onAutoCompleteItemClick(item.id),
                   ),
-                  const Divider(height: 1, thickness: 1, color: AppColors.gray100),
+                  const Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: AppColors.gray100,
+                  ),
                   const SizedBox(height: 8),
                 ],
               ),
@@ -79,7 +83,7 @@ class _AutoCompleteItem extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
+        padding: const EdgeInsets.only(top: 7, bottom: 7, right: 7),
         child: Row(
           children: [
             ClipRRect(

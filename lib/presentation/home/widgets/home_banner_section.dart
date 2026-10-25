@@ -3,25 +3,29 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
-import '../../../core/constants/app_text_styles.dart';
+import '../../../core/extensions/no_ripple_clickable.dart';
 import '../../../core/widgets/image/url_image.dart';
-import '../../../domain/entity/home/home_banner_entity.dart';
+import '../../../data/model/home/home_banner_model.dart';
 
 const _autoScrollDelay = Duration(seconds: 3);
 const _maxBannerCount = 5;
-const _horizontalPadding = 30.0;
-const _pageSpacing = 12.0;
-const _bannerHeight = 198.0;
+const _contentPadding = 20.0;
+const _pageSpacing = 20.0;
+const _bannerAspectRatio = 320 / 198;
 
-/// Android도 배너 이미지와 무관하게 고정 문구를 오버레이한다(`HomeBannerSection.kt`).
-const _bannerTitle = '지원 이후, 보이지 않던\n기다림을 더욱 선명하게';
-const _bannerSubtitle = '같은 공고 지원자들의 결과를 확인해보세요!';
+/// 무한 스크롤처럼 보이도록 충분히 큰 페이지 수의 중간에서 시작한다.
+const _initialPageLoop = 1000;
 
 /// 배너 (Android `HomeBannerSection.kt`에 대응).
 class HomeBannerSection extends StatefulWidget {
-  const HomeBannerSection({super.key, required this.banners});
+  const HomeBannerSection({
+    super.key,
+    required this.bannerList,
+    required this.onBannerClick,
+  });
 
-  final List<HomeBannerEntity> banners;
+  final List<HomeBannerModel> bannerList;
+  final ValueChanged<String?> onBannerClick;
 
   @override
   State<HomeBannerSection> createState() => _HomeBannerSectionState();
@@ -29,23 +33,32 @@ class HomeBannerSection extends StatefulWidget {
 
 class _HomeBannerSectionState extends State<HomeBannerSection> {
   PageController? _controller;
+  double? _viewportFraction;
   Timer? _timer;
-  int _currentPage = 0;
+  late int _currentPage = _initialPage;
   bool _isDragging = false;
 
-  int get _bannerCount => widget.banners.length.clamp(0, _maxBannerCount);
+  List<HomeBannerModel> get _visibleBannerList =>
+      widget.bannerList.take(_maxBannerCount).toList();
 
-  int _indexOf(int page) => ((page % _bannerCount) + _bannerCount) % _bannerCount;
+  int get _initialPage => _visibleBannerList.length * _initialPageLoop;
 
   void _ensureController(double viewportFraction) {
-    if (_controller != null) return;
-    _controller = PageController(viewportFraction: viewportFraction);
+    if (_controller != null && _viewportFraction == viewportFraction) return;
+    final page = _controller?.hasClients == true
+        ? _controller!.page?.round() ?? _currentPage
+        : _currentPage;
+    _controller?.dispose();
+    _viewportFraction = viewportFraction;
+    _controller = PageController(
+      initialPage: page,
+      viewportFraction: viewportFraction,
+    );
     _startAutoScroll();
   }
 
   void _startAutoScroll() {
     _timer?.cancel();
-    if (_bannerCount <= 1) return;
     _timer = Timer.periodic(_autoScrollDelay, (_) {
       if (_isDragging || !(_controller?.hasClients ?? false)) return;
       _controller!.animateToPage(
@@ -57,6 +70,16 @@ class _HomeBannerSectionState extends State<HomeBannerSection> {
   }
 
   @override
+  void didUpdateWidget(covariant HomeBannerSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.bannerList.length != widget.bannerList.length) {
+      _controller?.dispose();
+      _controller = null;
+      _currentPage = _initialPage;
+    }
+  }
+
+  @override
   void dispose() {
     _timer?.cancel();
     _controller?.dispose();
@@ -65,26 +88,30 @@ class _HomeBannerSectionState extends State<HomeBannerSection> {
 
   @override
   Widget build(BuildContext context) {
-    if (_bannerCount == 0) return const SizedBox.shrink();
+    final banners = _visibleBannerList;
+    if (banners.isEmpty) return const SizedBox.shrink();
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final itemWidth = width - _horizontalPadding * 2;
-        final viewportFraction = (itemWidth + _pageSpacing) / width;
-        _ensureController(viewportFraction);
+        final itemWidth = width - _contentPadding * 2;
+        _ensureController((itemWidth + _pageSpacing) / width);
 
         return Column(
           children: [
             SizedBox(
-              height: _bannerHeight,
+              height: itemWidth / _bannerAspectRatio,
               child: NotificationListener<ScrollNotification>(
                 onNotification: (notification) {
+                  // Android는 드래그 중에는 자동 스크롤을 멈추고, 손을 떼면 다시 시작한다.
                   if (notification is ScrollStartNotification &&
                       notification.dragDetails != null) {
                     _isDragging = true;
-                  } else if (notification is ScrollEndNotification) {
+                    _timer?.cancel();
+                  } else if (notification is ScrollEndNotification &&
+                      _isDragging) {
                     _isDragging = false;
+                    _startAutoScroll();
                   }
                   return false;
                 },
@@ -92,11 +119,15 @@ class _HomeBannerSectionState extends State<HomeBannerSection> {
                   controller: _controller,
                   onPageChanged: (page) => setState(() => _currentPage = page),
                   itemBuilder: (context, page) {
-                    final index = _indexOf(page);
+                    final banner = banners[page % banners.length];
                     return Padding(
-                      padding: const EdgeInsets.only(right: _pageSpacing),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: _pageSpacing / 2,
+                      ),
                       child: _BannerCard(
-                        imageUrl: widget.banners[index].imageUrl,
+                        imageUrl: banner.imageUrl,
+                        onBannerClick: () =>
+                            widget.onBannerClick(banner.linkUrl),
                       ),
                     );
                   },
@@ -104,24 +135,23 @@ class _HomeBannerSectionState extends State<HomeBannerSection> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.only(top: 12, bottom: 16),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  for (var i = 0; i < _bannerCount; i++)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: i == _indexOf(_currentPage)
-                              ? AppColors.sub200
-                              : AppColors.gray200,
-                        ),
+                  for (var i = 0; i < banners.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 6),
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i == _currentPage % banners.length
+                            ? AppColors.sub200
+                            : AppColors.gray200,
                       ),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -133,46 +163,23 @@ class _HomeBannerSectionState extends State<HomeBannerSection> {
 }
 
 class _BannerCard extends StatelessWidget {
-  const _BannerCard({required this.imageUrl});
+  const _BannerCard({required this.imageUrl, required this.onBannerClick});
 
   final String imageUrl;
+  final VoidCallback onBannerClick;
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: Stack(
-        children: [
-          UrlImage(
-            url: imageUrl,
-            width: double.infinity,
-            height: double.infinity,
-            fit: BoxFit.cover,
-          ),
-          Positioned(
-            left: 16,
-            bottom: 14,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _bannerTitle,
-                  style: AppTextStyles.bodyBold18.copyWith(
-                    color: AppColors.gray800,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _bannerSubtitle,
-                  style: AppTextStyles.captionSemiBold10.copyWith(
-                    color: AppColors.gray400,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+    return NoRippleClickable(
+      onTap: onBannerClick,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: UrlImage(
+          url: imageUrl,
+          width: double.infinity,
+          height: double.infinity,
+          fit: BoxFit.cover,
+        ),
       ),
     );
   }

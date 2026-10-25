@@ -8,6 +8,7 @@ extension KakaoLoginResponseDtoMapper on KakaoLoginResponseDto {
       refreshToken: refreshToken,
       name: name,
       anonymousName: anonymousName,
+      isNewUser: isNewUser,
     );
   }
 }

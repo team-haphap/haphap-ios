@@ -105,7 +105,7 @@ class _OverlappingAvatars extends StatelessWidget {
                     url: entry.$2,
                     width: _avatarSize,
                     height: _avatarSize,
-                    fit: BoxFit.cover,
+                    placeholderAsset: 'assets/images/jobdetail/img_profile.png',
                   ),
                 ),
               ),

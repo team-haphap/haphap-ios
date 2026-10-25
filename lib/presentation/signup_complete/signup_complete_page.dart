@@ -15,7 +15,7 @@ class SignupCompletePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final displayName = userName.isEmpty ? '사용자' : userName;
+    final displayName = userName.trim().isEmpty ? '사용자' : userName;
 
     return Scaffold(
       backgroundColor: AppColors.white,

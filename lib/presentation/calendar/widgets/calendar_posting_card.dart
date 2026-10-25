@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_text_styles.dart';
 import '../../../core/extensions/no_ripple_clickable.dart';
+import '../../../core/type/info_chip_type.dart';
+import '../../../core/widgets/chip/haphap_info_chip.dart';
 import '../../../core/widgets/image/url_image.dart';
 import '../../../data/model/calendar/calendar_posting_model.dart';
-import 'calendar_status_chip.dart';
 
 /// Android `CalendarListCardComponent.kt`에 대응. 선택한 날짜의 공고 카드 한 줄.
 class CalendarPostingCard extends StatelessWidget {
@@ -48,14 +49,14 @@ class CalendarPostingCard extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      CalendarStatusChip(
+                      HapHapInfoChip(
                         chipText: '${posting.stageName} 발표 예상',
-                        isExpectedStage: true,
+                        type: InfoChipType.expected,
                       ),
                       const SizedBox(width: 6),
-                      CalendarStatusChip(
+                      HapHapInfoChip(
                         chipText: '${posting.participantCount}명 참여중',
-                        isExpectedStage: false,
+                        type: InfoChipType.count,
                       ),
                     ],
                   ),

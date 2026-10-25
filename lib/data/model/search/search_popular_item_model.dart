@@ -1,5 +1,3 @@
-import '../../../domain/entity/home/job_category.dart';
-
 /// Android `SearchPopularItemModel.kt`에 대응.
 class SearchPopularItemModel {
   const SearchPopularItemModel({
@@ -14,7 +12,8 @@ class SearchPopularItemModel {
 
   final int id;
   final String imageUrl;
-  final JobCategory category;
+  /// 서버가 내려준 카테고리 라벨 그대로 (Android도 String으로 그대로 표시).
+  final String category;
   final String nextStage;
   final String dDay;
   final String companyName;

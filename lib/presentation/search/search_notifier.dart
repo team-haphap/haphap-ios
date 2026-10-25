@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/state/ui_state.dart';
@@ -72,15 +73,18 @@ class SearchState {
     bool clearStoredSearchText = false,
   }) {
     return SearchState(
-      searchAutoCompleteList: searchAutoCompleteList ?? this.searchAutoCompleteList,
+      searchAutoCompleteList:
+          searchAutoCompleteList ?? this.searchAutoCompleteList,
       relatedKeywordList: relatedKeywordList ?? this.relatedKeywordList,
       selectedCategories: selectedCategories ?? this.selectedCategories,
       searchResultList: searchResultList ?? this.searchResultList,
       recentSearchList: recentSearchList ?? this.recentSearchList,
       trendJobList: trendJobList ?? this.trendJobList,
       trendJobListUiState: trendJobListUiState ?? this.trendJobListUiState,
-      recentSearchListUiState: recentSearchListUiState ?? this.recentSearchListUiState,
-      searchResultListUiState: searchResultListUiState ?? this.searchResultListUiState,
+      recentSearchListUiState:
+          recentSearchListUiState ?? this.recentSearchListUiState,
+      searchResultListUiState:
+          searchResultListUiState ?? this.searchResultListUiState,
       searchResultPage: searchResultPage ?? this.searchResultPage,
       hasNextSearchResult: hasNextSearchResult ?? this.hasNextSearchResult,
       storedSearchText: clearStoredSearchText
@@ -127,11 +131,9 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
           searchAutoCompleteList: value.relatedPostings,
           relatedKeywordList: value.relatedKeywords,
         );
-      case Err():
-        state = state.copyWith(
-          searchAutoCompleteList: const [],
-          relatedKeywordList: const [],
-        );
+      case Err(:final error):
+        // Android는 실패해도 직전 목록을 그대로 둔다(UiState만 Failure).
+        debugPrint('자동 완성 호출에 실패했습니다: $error');
     }
   }
 
@@ -158,7 +160,9 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
   }
 
   Future<void> getRecentSearchList() async {
-    final result = await ref.read(searchRepositoryProvider).getRecentSearchItem();
+    final result = await ref
+        .read(searchRepositoryProvider)
+        .getRecentSearchItem();
     switch (result) {
       case Ok(:final value):
         state = state.copyWith(
@@ -212,12 +216,14 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
     final category = state.selectedCategories.isEmpty
         ? null
         : state.selectedCategories.map((c) => c.label).toList();
-    final result = await ref.read(searchRepositoryProvider).getSearchResultList(
-      q: state.storedSearchText,
-      category: category,
-      page: requestPage,
-      size: _defaultPageSize,
-    );
+    final result = await ref
+        .read(searchRepositoryProvider)
+        .getSearchResultList(
+          q: state.storedSearchText,
+          category: category,
+          page: requestPage,
+          size: _defaultPageSize,
+        );
 
     switch (result) {
       case Ok(:final value):

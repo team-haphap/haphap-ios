@@ -3,6 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../constants/app_colors.dart';
 import '../constants/app_text_styles.dart';
+import '../extensions/no_ripple_clickable.dart';
 
 enum AppNavTab { home, list, register, calendar, my }
 
@@ -59,13 +60,15 @@ class HapHapNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Android `MainBottomBar`: 1dp 구분선 + 좌우 10 / 위아래 8 패딩의 Row.
     return Container(
-      height: 64,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: const BoxDecoration(
         color: AppColors.white,
         border: Border(top: BorderSide(color: AppColors.gray100, width: 1)),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           for (final item in _navItems)
             Expanded(
@@ -97,36 +100,33 @@ class _NavItem extends StatelessWidget {
     final isActive = spec.tab == currentTab;
     final color = isActive ? AppColors.primary500 : AppColors.gray400;
 
-    return InkWell(
+    return NoRippleClickable(
       onTap: () => onTabSelected(spec.tab),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: 24,
-              height: 24,
-              child: Center(
-                child: SvgPicture.asset(
-                  spec.iconAsset,
-                  width: 24,
-                  height: 24,
-                  colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-                ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 24,
+            height: 24,
+            child: Center(
+              child: SvgPicture.asset(
+                spec.iconAsset,
+                width: 24,
+                height: 24,
+                colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              spec.label,
-              style:
-                  (isActive
-                          ? AppTextStyles.captionSemiBold12
-                          : AppTextStyles.captionMedium12)
-                      .copyWith(color: color),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            spec.label,
+            style:
+                (isActive
+                        ? AppTextStyles.captionSemiBold12
+                        : AppTextStyles.captionMedium12)
+                    .copyWith(color: color),
+          ),
+        ],
       ),
     );
   }

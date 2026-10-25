@@ -29,16 +29,25 @@ class RegisterResultButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: backgroundColor,
           borderRadius: BorderRadius.circular(8),
+        ),
+        // Android `Modifier.border`처럼 테두리는 위에 그려지고 자리를 차지하지 않는다.
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(color: borderColor, width: 1),
         ),
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 14),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Image.asset(
-              isSelected ? status.selectedBadgeAsset : status.defaultBadgeAsset,
-              width: 64,
-              height: 64,
+            // Android `Image`(ContentScale.Fit)처럼 버튼 너비에 맞춰 정사각형으로 그린다.
+            AspectRatio(
+              aspectRatio: 1,
+              child: Image.asset(
+                isSelected
+                    ? status.selectedBadgeAsset
+                    : status.defaultBadgeAsset,
+                fit: BoxFit.contain,
+              ),
             ),
             Text(
               status.text,

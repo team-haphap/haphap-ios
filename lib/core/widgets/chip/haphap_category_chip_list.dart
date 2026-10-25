@@ -20,11 +20,12 @@ class HapHapCategoryChipList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 36,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+    // Android `LazyRow`처럼 높이는 칩 높이에 맞추고 칩은 위쪽 정렬한다.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           HapHapFilterChip(
             content: const FilterChipIconContent(

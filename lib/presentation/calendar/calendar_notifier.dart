@@ -47,7 +47,7 @@ class CalendarState {
 }
 
 /// Android `CalendarViewModel.kt`에 대응.
-class CalendarNotifier extends Notifier<CalendarState> {
+class CalendarNotifier extends AutoDisposeNotifier<CalendarState> {
   @override
   CalendarState build() {
     final today = DateTime.now().toDateOnly();
@@ -55,7 +55,10 @@ class CalendarNotifier extends Notifier<CalendarState> {
       changeMonth(YearMonth.from(today));
       selectDate(today);
     });
-    return CalendarState(visibleMonth: YearMonth.from(today), selectedDate: today);
+    return CalendarState(
+      visibleMonth: YearMonth.from(today),
+      selectedDate: today,
+    );
   }
 
   Future<void> changeMonth(YearMonth yearMonth) async {
@@ -67,6 +70,10 @@ class CalendarNotifier extends Notifier<CalendarState> {
     final result = await ref
         .read(calendarRepositoryProvider)
         .getCalendar(yearMonth.toDateString());
+
+    // Android `calendarJob?.cancel()`에 대응 — 그사이 다른 달로 넘어갔으면
+    // 늦게 온 이전 달 응답은 버린다.
+    if (state.visibleMonth != yearMonth) return;
 
     switch (result) {
       case Ok(:final value):
@@ -91,6 +98,9 @@ class CalendarNotifier extends Notifier<CalendarState> {
     final result = await ref
         .read(calendarRepositoryProvider)
         .getCalendarPostings(selected.toDateString());
+
+    // Android `calendarPostingsJob?.cancel()`에 대응.
+    if (state.selectedDate != selected) return;
 
     switch (result) {
       case Ok(:final value):

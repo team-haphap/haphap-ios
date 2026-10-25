@@ -154,7 +154,7 @@ class AppTextStyles {
     fontFamily: _fontFamily,
     fontWeight: FontWeight.w600,
     fontSize: 10,
-    height: 1.4,
+    height: 1.3,
   );
   static const captionMedium10 = TextStyle(
     fontFamily: _fontFamily,

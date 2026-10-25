@@ -13,14 +13,18 @@ class JobStageStepRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 72,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        itemCount: steps.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 2),
-        itemBuilder: (context, index) => _JobStageStep(step: steps[index]),
+    // Android `LazyRow`처럼 높이는 내용에 맞춘다.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (index, step) in steps.indexed) ...[
+            if (index > 0) const SizedBox(width: 2),
+            _JobStageStep(step: step),
+          ],
+        ],
       ),
     );
   }

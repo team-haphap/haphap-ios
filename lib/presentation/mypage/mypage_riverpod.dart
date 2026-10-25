@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/fcm/fcm_riverpod.dart';
 import '../../core/network/network_riverpod.dart';
 import '../../data/remote/datasource/api/mypage/mypage_data_source.dart';
 import '../../data/remote/datasource/impl/mypage/mypage_data_source_impl.dart';
@@ -17,9 +18,14 @@ final _myPageDataSourceProvider = Provider<MyPageDataSource>(
 );
 
 final myPageRepositoryProvider = Provider<MyPageRepository>(
-  (ref) => MyPageRepositoryImpl(ref.read(_myPageDataSourceProvider)),
+  (ref) => MyPageRepositoryImpl(
+    ref.read(_myPageDataSourceProvider),
+    ref.read(localTokenDataSourceProvider),
+    ref.read(firebaseMessagingManagerProvider).getInstallationId,
+  ),
 );
 
-final myPageProvider = NotifierProvider<MyPageNotifier, MyPageState>(
-  MyPageNotifier.new,
-);
+final myPageProvider =
+    NotifierProvider.autoDispose<MyPageNotifier, MyPageState>(
+      MyPageNotifier.new,
+    );

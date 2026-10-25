@@ -59,16 +59,19 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
     );
   }
 
-  Future<void> _openDatePicker(YearMonth yearMonth, DateTime? selectedDate) async {
+  Future<void> _openDatePicker(
+    YearMonth yearMonth,
+    DateTime? selectedDate,
+  ) async {
     final picked = await showHapHapDateBottomSheet(
       context: context,
-      initialDate:
-          selectedDate ?? DateTime(yearMonth.year, yearMonth.month, 1),
+      initialDate: selectedDate ?? DateTime(yearMonth.year, yearMonth.month, 1),
     );
     if (picked == null) return;
 
     ref.read(calendarProvider.notifier).selectDate(picked);
-    final targetPage = _monthPagerStartPage +
+    final targetPage =
+        _monthPagerStartPage +
         _monthsBetween(_baseMonth, YearMonth.from(picked));
     _pageController.jumpToPage(targetPage);
   }
@@ -76,7 +79,8 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(calendarProvider);
-    final currentPage = _pageController.hasClients && _pageController.page != null
+    final currentPage =
+        _pageController.hasClients && _pageController.page != null
         ? _pageController.page!.round()
         : _monthPagerStartPage;
     final visibleMonth = state.visibleMonth ?? _yearMonthForPage(currentPage);
@@ -112,8 +116,9 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                         yearMonth: _yearMonthForPage(page),
                         selectedDate: state.selectedDate,
                         calendarModel: state.calendarModel,
-                        onDaySelected: (date) =>
-                            ref.read(calendarProvider.notifier).selectDate(date),
+                        onDaySelected: (date) => ref
+                            .read(calendarProvider.notifier)
+                            .selectDate(date),
                       );
                     },
                   ),
@@ -129,6 +134,9 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                 : ColoredBox(
                     color: AppColors.gray100,
                     child: ListView.separated(
+                      // Android `rememberSaveable(selectedDate)`처럼 날짜가 바뀌면
+                      // 스크롤 위치를 처음부터 시작한다.
+                      key: ValueKey(state.selectedDate),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
                         vertical: 32,

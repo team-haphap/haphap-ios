@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// 텍스트 입력을 위한 기본 텍스트 필드 컴포넌트. 장식이 없는 순수 입력
 /// 영역을 제공하며, 다른 TextField UI 컴포넌트에서 입력 영역으로 함께
 /// 쓰인다(예: [HapHapSearchTextField]).
-class HapHapBasicTextField extends StatelessWidget {
+class HapHapBasicTextField extends StatefulWidget {
   const HapHapBasicTextField({
     super.key,
     required this.controller,
@@ -21,6 +22,8 @@ class HapHapBasicTextField extends StatelessWidget {
     this.cursorColor,
     this.suffix,
     this.focusNode,
+    this.inputFormatters,
+    this.onChanged,
   });
 
   final TextEditingController controller;
@@ -41,22 +44,64 @@ class HapHapBasicTextField extends StatelessWidget {
   final Widget? suffix;
   final FocusNode? focusNode;
 
+  /// Android `InputTransformation`에 대응 — 입력 제한 등에 쓴다.
+  final List<TextInputFormatter>? inputFormatters;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  State<HapHapBasicTextField> createState() => _HapHapBasicTextFieldState();
+}
+
+class _HapHapBasicTextFieldState extends State<HapHapBasicTextField> {
+  FocusNode? _internalFocusNode;
+
+  FocusNode get _focusNode =>
+      widget.focusNode ?? (_internalFocusNode ??= FocusNode());
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_onFocusChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant HapHapBasicTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      (oldWidget.focusNode ?? _internalFocusNode)?.removeListener(
+        _onFocusChanged,
+      );
+      _focusNode.addListener(_onFocusChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_onFocusChanged);
+    _internalFocusNode?.dispose();
+    super.dispose();
+  }
+
+  void _onFocusChanged() => setState(() {});
+
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
         Expanded(
           child: TextField(
-            controller: controller,
-            focusNode: focusNode,
-            enabled: enabled,
-            readOnly: readOnly,
-            keyboardType: keyboardType,
-            textInputAction: textInputAction,
-            onSubmitted: onSubmitted,
-            maxLines: maxLines,
-            style: textStyle.copyWith(color: textColor),
-            cursorColor: cursorColor ?? textColor,
+            controller: widget.controller,
+            focusNode: _focusNode,
+            enabled: widget.enabled,
+            readOnly: widget.readOnly,
+            keyboardType: widget.keyboardType,
+            textInputAction: widget.textInputAction,
+            onSubmitted: widget.onSubmitted,
+            onChanged: widget.onChanged,
+            inputFormatters: widget.inputFormatters,
+            maxLines: widget.maxLines,
+            style: widget.textStyle.copyWith(color: widget.textColor),
+            cursorColor: widget.cursorColor ?? widget.textColor,
             decoration: InputDecoration(
               isDense: true,
               contentPadding: EdgeInsets.zero,
@@ -64,12 +109,15 @@ class HapHapBasicTextField extends StatelessWidget {
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
               disabledBorder: InputBorder.none,
-              hintText: placeholder,
-              hintStyle: placeholderStyle.copyWith(color: placeholderColor),
+              // Android처럼 포커스가 있으면 비어 있어도 placeholder를 숨긴다.
+              hintText: _focusNode.hasFocus ? null : widget.placeholder,
+              hintStyle: widget.placeholderStyle.copyWith(
+                color: widget.placeholderColor,
+              ),
             ),
           ),
         ),
-        ?suffix,
+        ?widget.suffix,
       ],
     );
   }

@@ -1,83 +1,127 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../domain/entity/home/home_banner_entity.dart';
-import '../../domain/entity/home/home_summary_entity.dart';
+import '../../core/util/result.dart';
+import '../../data/model/home/home_banner_model.dart';
+import '../../data/model/home/my_application_card_model.dart';
+import '../../data/model/home/popular_job_card_model.dart';
+import '../../data/model/home/recent_job_card_model.dart';
 import '../../domain/entity/home/job_category.dart';
-import '../../domain/entity/home/recent_result_job_entity.dart';
-import '../../domain/entity/home/today_expected_job_entity.dart';
 import 'home_riverpod.dart';
 
+/// Android `HomeContract.State`에 대응.
 class HomeState {
   const HomeState({
-    this.isLoading = true,
-    this.summary,
-    this.banners = const [],
-    this.recentResultJobs = const [],
-    this.todayExpectedJobs = const [],
+    this.bannerList = const [],
     this.selectedCategories = const {},
+    this.myApplicationCardList = const [],
+    this.recentJobCardList = const [],
+    this.popularJobCardList = const [],
   });
 
-  final bool isLoading;
-  final HomeSummaryEntity? summary;
-  final List<HomeBannerEntity> banners;
-  final List<RecentResultJobEntity> recentResultJobs;
-  final List<TodayExpectedJobEntity> todayExpectedJobs;
+  final List<HomeBannerModel> bannerList;
 
   /// 비어있으면 "전체" 선택을 의미한다.
   final Set<JobCategory> selectedCategories;
+  final List<MyApplicationCardModel> myApplicationCardList;
+  final List<RecentJobCardModel> recentJobCardList;
+  final List<PopularJobCardModel> popularJobCardList;
+
+  /// Android `CategoryChipState.queryCategoryList`에 대응 — "전체"면 null.
+  List<String>? get queryCategoryList => selectedCategories.isEmpty
+      ? null
+      : selectedCategories.map((c) => c.label).toList();
 
   HomeState copyWith({
-    bool? isLoading,
-    HomeSummaryEntity? summary,
-    List<HomeBannerEntity>? banners,
-    List<RecentResultJobEntity>? recentResultJobs,
-    List<TodayExpectedJobEntity>? todayExpectedJobs,
+    List<HomeBannerModel>? bannerList,
     Set<JobCategory>? selectedCategories,
+    List<MyApplicationCardModel>? myApplicationCardList,
+    List<RecentJobCardModel>? recentJobCardList,
+    List<PopularJobCardModel>? popularJobCardList,
   }) {
     return HomeState(
-      isLoading: isLoading ?? this.isLoading,
-      summary: summary ?? this.summary,
-      banners: banners ?? this.banners,
-      recentResultJobs: recentResultJobs ?? this.recentResultJobs,
-      todayExpectedJobs: todayExpectedJobs ?? this.todayExpectedJobs,
+      bannerList: bannerList ?? this.bannerList,
       selectedCategories: selectedCategories ?? this.selectedCategories,
+      myApplicationCardList:
+          myApplicationCardList ?? this.myApplicationCardList,
+      recentJobCardList: recentJobCardList ?? this.recentJobCardList,
+      popularJobCardList: popularJobCardList ?? this.popularJobCardList,
     );
   }
 }
 
-class HomeNotifier extends Notifier<HomeState> {
+/// Android `HomeViewModel.kt`에 대응.
+class HomeNotifier extends AutoDisposeNotifier<HomeState> {
   @override
   HomeState build() {
-    Future.microtask(_loadAll);
+    Future.microtask(_fetchAll);
     return const HomeState();
   }
 
-  Future<void> _loadAll() async {
-    final results = await Future.wait([
-      ref.read(getHomeSummaryUseCaseProvider).execute(),
-      ref.read(getHomeBannersUseCaseProvider).execute(),
-      ref
-          .read(getRecentResultJobsUseCaseProvider)
-          .execute(categories: state.selectedCategories),
-      ref.read(getTodayExpectedJobsUseCaseProvider).execute(),
-    ]);
-
-    state = state.copyWith(
-      isLoading: false,
-      summary: results[0] as HomeSummaryEntity,
-      banners: results[1] as List<HomeBannerEntity>,
-      recentResultJobs: results[2] as List<RecentResultJobEntity>,
-      todayExpectedJobs: results[3] as List<TodayExpectedJobEntity>,
-    );
+  void _fetchAll() {
+    _fetchBannerList();
+    _fetchPopularPostings();
   }
 
-  Future<void> refresh() => _loadAll();
+  Future<void> _fetchBannerList() async {
+    final result = await ref.read(homeRepositoryProvider).getBannerList();
+    switch (result) {
+      case Ok(:final value):
+        state = state.copyWith(bannerList: value);
+      case Err(:final error):
+        debugPrint('배너 목록 조회 실패: $error');
+    }
+  }
 
-  Future<void> setSelectedCategories(Set<JobCategory> categories) async {
-    state = state.copyWith(selectedCategories: categories);
-    final jobs = await ref
-        .read(getRecentResultJobsUseCaseProvider)
-        .execute(categories: categories);
-    state = state.copyWith(recentResultJobs: jobs);
+  Future<void> _fetchMyApplications() async {
+    final result = await ref.read(homeRepositoryProvider).getMyApplications();
+    switch (result) {
+      case Ok(:final value):
+        state = state.copyWith(myApplicationCardList: value);
+      case Err(:final error):
+        debugPrint('내 지원 조회 실패: $error');
+    }
+  }
+
+  Future<void> _fetchRecentViews() async {
+    final result = await ref.read(homeRepositoryProvider).getRecentViews();
+    switch (result) {
+      case Ok(:final value):
+        state = state.copyWith(recentJobCardList: value);
+      case Err(:final error):
+        debugPrint('최근 조회한 공고 조회 실패: $error');
+    }
+  }
+
+  Future<void> _fetchPopularPostings() async {
+    final categoryParam = state.queryCategoryList;
+    final result = await ref
+        .read(homeRepositoryProvider)
+        .getPopularPostings(categoryParam);
+    switch (result) {
+      case Ok(:final value):
+        // 응답 도중 칩이 바뀌었으면 이전 요청 결과는 버린다.
+        if (listEquals(state.queryCategoryList, categoryParam)) {
+          state = state.copyWith(popularJobCardList: value);
+        }
+      case Err(:final error):
+        debugPrint('인기 공고 조회 실패: $error');
+    }
+  }
+
+  void updateSelectedChips(String label) {
+    state = state.copyWith(
+      selectedCategories: toggleJobCategorySelection(
+        state.selectedCategories,
+        label,
+      ),
+    );
+    _fetchPopularPostings();
+  }
+
+  /// Android는 `ON_RESUME`마다 호출한다 — 화면 복귀/앱 복귀 시 갱신.
+  void refreshUserSections() {
+    _fetchMyApplications();
+    _fetchRecentViews();
   }
 }

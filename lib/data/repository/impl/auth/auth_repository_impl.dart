@@ -27,30 +27,4 @@ class AuthRepositoryImpl implements AuthRepository {
       return dto.toModel();
     });
   }
-
-  @override
-  Future<Result<KakaoLoginModel>> reissue() {
-    return runCatchingAsync(() async {
-      final refreshToken = await _localTokenDataSource.getRefreshToken();
-      if (refreshToken == null || refreshToken.isEmpty) {
-        throw StateError('저장된 refresh token이 없습니다.');
-      }
-
-      final response = await _authDataSource.reissue(refreshToken);
-      final dto = response.checkData();
-
-      await _localTokenDataSource.setAccessToken(dto.accessToken);
-      await _localTokenDataSource.setRefreshToken(dto.refreshToken);
-
-      return dto.toModel();
-    });
-  }
-
-  @override
-  Future<Result<void>> logout() {
-    return runCatchingAsync(() async {
-      await _authDataSource.logout();
-      await _localTokenDataSource.clearTokens();
-    });
-  }
 }

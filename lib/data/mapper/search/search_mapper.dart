@@ -1,4 +1,3 @@
-import '../../../domain/entity/home/job_category.dart';
 import '../../local/model/recent_search_entity.dart';
 import '../../model/search/range_model.dart';
 import '../../model/search/recent_search_item_model.dart';
@@ -25,7 +24,7 @@ extension PopularItemDtoMapper on PopularItemDto {
   SearchPopularItemModel toModel() => SearchPopularItemModel(
     id: id,
     imageUrl: imageUrl,
-    category: JobCategory.fromLabel(category),
+    category: category,
     nextStage: nextStage,
     dDay: daysUntilNextStage,
     title: title,
@@ -43,7 +42,7 @@ extension SearchResultItemDtoMapper on SearchResultItemDto {
     id: postingId,
     imageUrl: imageUrl,
     companyName: companyName,
-    category: JobCategory.fromLabel(categoryName),
+    category: categoryName,
     stage: nextStage ?? '',
     dDay: dDay,
     title: title,

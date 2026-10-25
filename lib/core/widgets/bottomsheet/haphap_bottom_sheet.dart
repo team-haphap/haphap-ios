@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../constants/app_colors.dart';
 import '../../constants/app_text_styles.dart';
+import '../../type/button_type.dart';
+import '../button/haphap_basic_button.dart';
 import 'haphap_picker.dart';
 
 /// HapHap 공용 휠 피커 바텀시트.
@@ -57,18 +59,20 @@ class HapHapBottomSheet extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: _SheetButton(
-                      label: '취소',
-                      isPrimary: false,
-                      onTap: onCancel,
+                    child: HapHapBasicButton(
+                      text: '취소',
+                      textStyle: AppTextStyles.bodyBold18,
+                      colorType: const HapHapButtonTypeCancel(),
+                      onClick: onCancel,
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: _SheetButton(
-                      label: '확인',
-                      isPrimary: true,
-                      onTap: onConfirm,
+                    child: HapHapBasicButton(
+                      text: '확인',
+                      textStyle: AppTextStyles.bodyBold18,
+                      colorType: const HapHapButtonTypePrimary(),
+                      onClick: onConfirm,
                     ),
                   ),
                 ],
@@ -76,35 +80,6 @@ class HapHapBottomSheet extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _SheetButton extends StatelessWidget {
-  const _SheetButton({
-    required this.label,
-    required this.isPrimary,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool isPrimary;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 49,
-      child: ElevatedButton(
-        onPressed: onTap,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: isPrimary ? AppColors.primary500 : AppColors.gray100,
-          foregroundColor: isPrimary ? AppColors.white : AppColors.gray700,
-          elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-        child: Text(label, style: AppTextStyles.bodyBold18),
       ),
     );
   }
@@ -122,6 +97,7 @@ Future<T?> showHapHapBottomSheet<T>({
     context: context,
     isDismissible: true,
     enableDrag: false,
+    barrierColor: AppColors.dim20,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
     builder: builder,

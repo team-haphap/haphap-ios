@@ -20,6 +20,7 @@ final calendarRepositoryProvider = Provider<CalendarRepository>(
   (ref) => CalendarRepositoryImpl(ref.read(_calendarDataSourceProvider)),
 );
 
-final calendarProvider = NotifierProvider<CalendarNotifier, CalendarState>(
-  CalendarNotifier.new,
-);
+final calendarProvider =
+    NotifierProvider.autoDispose<CalendarNotifier, CalendarState>(
+      CalendarNotifier.new,
+    );

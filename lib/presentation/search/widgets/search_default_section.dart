@@ -98,15 +98,15 @@ class SearchDefaultSection extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (final job in trendJobList)
+                      for (final (index, job) in trendJobList.indexed)
                         Padding(
-                          padding: const EdgeInsets.only(right: 8),
+                          padding: EdgeInsets.only(left: index == 0 ? 0 : 8),
                           child: SizedBox(
                             width: 186,
                             child: HapHapCard(
                               type: CardType.big,
                               imageUrl: job.imageUrl,
-                              text: job.category.label,
+                              category: job.category,
                               stage: job.nextStage,
                               dDay: job.dDay,
                               company: job.companyName,

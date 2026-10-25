@@ -24,18 +24,21 @@ class JobDetailTopBar extends StatelessWidget {
     return Container(
       width: double.infinity,
       color: AppColors.white,
-      padding: const EdgeInsets.only(left: 12),
+      padding: const EdgeInsets.only(left: 5),
       child: Row(
         children: [
           NoRippleClickable(
             onTap: onBackClick,
-            child: SvgPicture.asset(
-              'assets/icons/calendar/icn_chevron_left_30.svg',
-              width: 30,
-              height: 30,
-              colorFilter: const ColorFilter.mode(
-                AppColors.gray800,
-                BlendMode.srcIn,
+            child: Padding(
+              padding: const EdgeInsets.all(7),
+              child: SvgPicture.asset(
+                'assets/icons/calendar/icn_chevron_left_30.svg',
+                width: 30,
+                height: 30,
+                colorFilter: const ColorFilter.mode(
+                  AppColors.gray800,
+                  BlendMode.srcIn,
+                ),
               ),
             ),
           ),

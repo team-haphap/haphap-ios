@@ -18,7 +18,8 @@ class HapHapRefreshButton extends StatefulWidget {
 
 class _HapHapRefreshButtonState extends State<HapHapRefreshButton>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
+  // 누적 회전(1, 2, 3바퀴…)이라 0~1로 묶이지 않는 unbounded 컨트롤러를 쓴다.
+  late final AnimationController _controller = AnimationController.unbounded(
     vsync: this,
     duration: _rotationDuration,
   );

@@ -7,8 +7,13 @@ class HapHapCircularProgressIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Material3 Compose `CircularProgressIndicator` 기본 크기(40dp)에 맞춘다.
     return const Center(
-      child: CircularProgressIndicator(color: AppColors.gray500),
+      child: SizedBox(
+        width: 40,
+        height: 40,
+        child: CircularProgressIndicator(color: AppColors.gray500),
+      ),
     );
   }
 }

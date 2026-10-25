@@ -83,31 +83,26 @@ class _HapHapDateBottomSheetState extends State<HapHapDateBottomSheet> {
       onCancel: () => Navigator.of(context).pop(),
       onConfirm: () => Navigator.of(context).pop(DateTime(_year, _month, _day)),
       content: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Expanded(
-            child: HapHapPicker(
-              items: [for (final y in _years) '$y년'],
-              startIndex: _years.indexOf(_year),
-              onSelectedItemChanged: _handleYearChanged,
-            ),
+          HapHapPicker(
+            items: [for (final y in _years) '$y년'],
+            startIndex: _years.indexOf(_year),
+            onSelectedItemChanged: _handleYearChanged,
           ),
-          const SizedBox(width: 24),
-          Expanded(
-            child: HapHapPicker(
-              items: [for (var m = 1; m <= 12; m++) '$m월'],
-              startIndex: _month - 1,
-              onSelectedItemChanged: _handleMonthChanged,
-            ),
+          const SizedBox(width: 46),
+          HapHapPicker(
+            items: [for (var m = 1; m <= 12; m++) '$m월'],
+            startIndex: _month - 1,
+            onSelectedItemChanged: _handleMonthChanged,
           ),
-          const SizedBox(width: 24),
-          Expanded(
-            child: HapHapPicker(
-              items: _dayItems,
-              controller: _dayController,
-              startIndex: _day - 1,
-              onSelectedItemChanged: _handleDayChanged,
-            ),
+          const SizedBox(width: 46),
+          HapHapPicker(
+            items: _dayItems,
+            controller: _dayController,
+            startIndex: _day - 1,
+            onSelectedItemChanged: _handleDayChanged,
           ),
         ],
       ),

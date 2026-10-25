@@ -1,0 +1,101 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/util/result.dart';
+import '../../core/widgets/toast/haphap_toast_trigger.dart';
+import '../../core/widgets/toast/haphap_toast_visuals.dart';
+import '../mypage/mypage_riverpod.dart';
+import 'type/leave_reason_type.dart';
+
+/// Android `LeaveContract.State`에 대응.
+///
+/// `SideEffect.NavigateToLeaveComplete`는 [isLeaveCompleted]로 state에 실어
+/// 보낸다. `NavigateToSetting`은 화면 이동뿐이라 page가 직접 처리한다.
+class LeaveState {
+  const LeaveState({
+    this.selectedReason,
+    this.isEtcReasonBlank = true,
+    this.isLoading = false,
+    this.isLeaveCompleted = false,
+  });
+
+  final LeaveReasonType? selectedReason;
+  final bool isEtcReasonBlank;
+  final bool isLoading;
+  final bool isLeaveCompleted;
+
+  bool get isButtonEnabled =>
+      !isLoading &&
+      switch (selectedReason) {
+        null => false,
+        LeaveReasonType.etc => !isEtcReasonBlank,
+        _ => true,
+      };
+
+  LeaveState copyWith({
+    LeaveReasonType? Function()? selectedReason,
+    bool? isEtcReasonBlank,
+    bool? isLoading,
+    bool? isLeaveCompleted,
+  }) {
+    return LeaveState(
+      selectedReason: selectedReason != null
+          ? selectedReason()
+          : this.selectedReason,
+      isEtcReasonBlank: isEtcReasonBlank ?? this.isEtcReasonBlank,
+      isLoading: isLoading ?? this.isLoading,
+      isLeaveCompleted: isLeaveCompleted ?? this.isLeaveCompleted,
+    );
+  }
+}
+
+/// Android `LeaveViewModel.kt`에 대응.
+class LeaveNotifier extends AutoDisposeNotifier<LeaveState> {
+  @override
+  LeaveState build() => const LeaveState();
+
+  /// Android `snapshotFlow { etcReasonState.text.isBlank() }`에 대응.
+  void onEtcReasonChanged(String text) {
+    final isBlank = text.trim().isEmpty;
+    if (isBlank != state.isEtcReasonBlank) {
+      state = state.copyWith(isEtcReasonBlank: isBlank);
+    }
+  }
+
+  void onReasonClick(LeaveReasonType reason) {
+    state = state.copyWith(
+      selectedReason: () => state.selectedReason == reason ? null : reason,
+    );
+  }
+
+  Future<void> onLeaveClick(String etcReasonText) async {
+    if (!state.isButtonEnabled) return;
+    final reason = state.selectedReason;
+    if (reason == null) return;
+
+    state = state.copyWith(isLoading: true);
+
+    final result = await ref
+        .read(myPageRepositoryProvider)
+        .deleteMember(
+          reason.serverValue,
+          reason == LeaveReasonType.etc ? etcReasonText.trim() : null,
+        );
+
+    switch (result) {
+      case Ok():
+        state = state.copyWith(isLeaveCompleted: true);
+      case Err():
+        state = state.copyWith(isLoading: false);
+        showHapHapToast(
+          const HapHapToastVisuals(
+            message: '회원탈퇴에 실패했어요. 다시 시도해주세요.',
+            isAlarm: false,
+          ),
+        );
+    }
+  }
+}
+
+final leaveProvider = AutoDisposeNotifierProvider<LeaveNotifier, LeaveState>(
+  LeaveNotifier.new,
+);

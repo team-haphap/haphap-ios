@@ -1,4 +1,3 @@
-import '../../../domain/entity/home/job_category.dart';
 import '../../model/joblist/job_list_item_model.dart';
 import '../../remote/dto/joblist/job_list_response_dto.dart';
 
@@ -9,7 +8,7 @@ extension JobListItemDtoMapper on JobListItemDto {
     imageUrl: imageUrl,
     company: companyName,
     title: title,
-    category: JobCategory.fromLabel(category),
+    category: category,
     stage: nextStage ?? '',
     dDay: daysUntilNextStage,
   );

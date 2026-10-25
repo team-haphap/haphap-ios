@@ -39,7 +39,7 @@ class MyPageState {
 }
 
 /// Android `MyPageViewModel.kt`에 대응.
-class MyPageNotifier extends Notifier<MyPageState> {
+class MyPageNotifier extends AutoDisposeNotifier<MyPageState> {
   @override
   MyPageState build() {
     Future.microtask(getMyPage);

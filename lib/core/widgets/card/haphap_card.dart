@@ -11,7 +11,7 @@ import '../image/url_image.dart';
 
 /// 공고 카드 공용 컴포넌트. [CardType]에 따라 이미지 비율이 바뀐다.
 ///
-/// @param text 표시할 텍스트(직무/카테고리)
+/// @param category 직무 카테고리 (예: 개발/데이터)
 /// @param stage 전형명 (예: 서류, 최종)
 /// @param dDay 발표까지 남은 일수
 /// @param company 회사명
@@ -21,7 +21,7 @@ class HapHapCard extends StatelessWidget {
     super.key,
     required this.type,
     required this.imageUrl,
-    required this.text,
+    required this.category,
     required this.stage,
     required this.dDay,
     required this.company,
@@ -31,7 +31,7 @@ class HapHapCard extends StatelessWidget {
 
   final CardType type;
   final String imageUrl;
-  final String text;
+  final String category;
   final String stage;
   final String dDay;
   final String company;
@@ -42,73 +42,67 @@ class HapHapCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return NoRippleClickable(
       onTap: onCardClick,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppColors.gray100,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(8),
-              ),
-              child: Stack(
-                children: [
-                  AspectRatio(
-                    aspectRatio: type.imageRatio,
-                    child: UrlImage(url: imageUrl, fit: BoxFit.cover),
-                  ),
-                  Positioned(
-                    left: 10,
-                    bottom: 8,
-                    child: HapHapStatusChip(
-                      text: text,
-                      type: StatusChipType.category,
-                    ),
-                  ),
-                ],
-              ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: AspectRatio(
+              aspectRatio: type.imageRatio,
+              child: UrlImage(url: imageUrl, fit: BoxFit.cover),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  HapHapDeadlineChip(stage: stage, dDay: dDay),
-                  const SizedBox(height: 2),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 2),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          company,
-                          style: AppTextStyles.bodySemiBold14.copyWith(
-                            color: AppColors.gray700,
-                          ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    if (category.trim().isNotEmpty)
+                      HapHapStatusChip(
+                        text: category,
+                        type: StatusChipType.category,
+                      ),
+                    const SizedBox(width: 4),
+                    if (stage.trim().isNotEmpty || dDay.trim().isNotEmpty)
+                      HapHapDeadlineChip(stage: stage, dDay: dDay),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        company,
+                        style: AppTextStyles.bodySemiBold14.copyWith(
+                          color: AppColors.gray700,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
+                      ),
+                      const SizedBox(height: 2),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 28),
+                        child: Text(
                           description,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.captionSemiBold12.copyWith(
-                            color: AppColors.gray600,
+                            color: AppColors.gray500,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

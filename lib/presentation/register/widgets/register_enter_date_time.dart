@@ -41,7 +41,10 @@ class RegisterEnterDateTime extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              _EnterDateField(value: contactDate, onDateSelected: onDateSelected),
+              _EnterDateField(
+                value: contactDate,
+                onDateSelected: onDateSelected,
+              ),
             ],
           ),
         ),
@@ -57,7 +60,10 @@ class RegisterEnterDateTime extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              _EnterTimeField(value: contactTime, onTimeSelected: onTimeSelected),
+              _EnterTimeField(
+                value: contactTime,
+                onTimeSelected: onTimeSelected,
+              ),
             ],
           ),
         ),
@@ -82,10 +88,8 @@ class _EnterDateField extends StatelessWidget {
 
     return NoRippleClickable(
       onTap: () async {
-        final picked = await showHapHapDateBottomSheet(
-          context: context,
-          initialDate: date,
-        );
+        // Android처럼 바텀시트는 항상 오늘 날짜에서 시작한다.
+        final picked = await showHapHapDateBottomSheet(context: context);
         if (picked != null) onDateSelected(picked);
       },
       child: Container(
@@ -124,14 +128,12 @@ class _EnterTimeField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    TimeOfDay? initial;
     String? display;
     if (value != null) {
       final parts = value!.split(':');
       final hour = int.tryParse(parts[0]);
       final minute = parts.length > 1 ? int.tryParse(parts[1]) : null;
       if (hour != null && minute != null) {
-        initial = TimeOfDay(hour: hour, minute: minute);
         display =
             '${hour.toString().padLeft(2, '0')}시 ${minute.toString().padLeft(2, '0')}분';
       }
@@ -140,10 +142,8 @@ class _EnterTimeField extends StatelessWidget {
 
     return NoRippleClickable(
       onTap: () async {
-        final picked = await showHapHapTimeBottomSheet(
-          context: context,
-          initialTime: initial,
-        );
+        // Android처럼 바텀시트는 항상 현재 시각에서 시작한다.
+        final picked = await showHapHapTimeBottomSheet(context: context);
         if (picked != null) onTimeSelected(picked.hour, picked.minute);
       },
       child: Container(
