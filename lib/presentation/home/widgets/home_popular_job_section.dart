@@ -99,7 +99,7 @@ class _HomePopularJobSectionState extends State<HomePopularJobSection> {
           else if (visible.isEmpty)
             HomeEmpty(
               text: widget.selectedCategories.isEmpty
-                  ? '인기 공고가 없습니다'
+                  ? '최근 결과가 올라온 공고가 없습니다'
                   : '선택한 카테고리의 공고가 없습니다',
             )
           else

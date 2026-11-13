@@ -45,7 +45,7 @@ void main() {
   testWidgets('loading does not flash an empty result', (tester) async {
     await tester.pumpWidget(popular(loading: true));
     expect(find.byType(HapHapCircularProgressIndicator), findsOneWidget);
-    expect(find.text('인기 공고가 없습니다'), findsNothing);
+    expect(find.text('최근 결과가 올라온 공고가 없습니다'), findsNothing);
   });
 
   testWidgets('error offers working retry and hides empty result', (
@@ -54,7 +54,7 @@ void main() {
     var retried = false;
     await tester.pumpWidget(popular(error: true, retry: () => retried = true));
     expect(find.text('공고를 불러오지 못했어요'), findsOneWidget);
-    expect(find.text('인기 공고가 없습니다'), findsNothing);
+    expect(find.text('최근 결과가 올라온 공고가 없습니다'), findsNothing);
     expect(find.byType(HapHapBasicButton), findsOneWidget);
     await tester.tap(find.text('다시 시도'));
     expect(retried, isTrue);
@@ -64,9 +64,9 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(popular());
-    expect(find.text('인기 공고가 없습니다'), findsOneWidget);
+    expect(find.text('최근 결과가 올라온 공고가 없습니다'), findsOneWidget);
     await tester.pumpWidget(popular(categories: {JobCategory.planning}));
     expect(find.text('선택한 카테고리의 공고가 없습니다'), findsOneWidget);
-    expect(find.text('인기 공고가 없습니다'), findsNothing);
+    expect(find.text('최근 결과가 올라온 공고가 없습니다'), findsNothing);
   });
 }
