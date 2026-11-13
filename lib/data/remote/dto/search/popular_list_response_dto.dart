@@ -30,7 +30,7 @@ class PopularItemDto {
       title: json['title'] as String,
       companyName: json['companyName'] as String,
       category: json['category'] as String,
-      nextStage: json['nextStage'] as String,
+      nextStage: json['nextStage'] as String?,
       daysUntilNextStage: json['daysUntilNextStage'] as String,
       imageUrl: json['imageUrl'] as String,
     );
@@ -40,7 +40,7 @@ class PopularItemDto {
   final String title;
   final String companyName;
   final String category;
-  final String nextStage;
+  final String? nextStage;
   final String daysUntilNextStage;
   final String imageUrl;
 }

@@ -96,6 +96,8 @@ class HomeMyApplicationCard extends StatelessWidget {
                 ],
               ),
             ),
+            // Android `4e4b66a6` — 공고명과 D-day 사이 간격.
+            const SizedBox(width: 15),
             Padding(
               padding: const EdgeInsets.only(right: 14),
               child: Text(

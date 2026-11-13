@@ -17,6 +17,7 @@ class HomeState {
     this.myApplicationCardList = const [],
     this.recentJobCardList = const [],
     this.popularJobCardList = const [],
+    this.isPopularJobError = false,
   });
 
   final List<HomeBannerModel> bannerList;
@@ -26,6 +27,9 @@ class HomeState {
   final List<MyApplicationCardModel> myApplicationCardList;
   final List<RecentJobCardModel> recentJobCardList;
   final List<PopularJobCardModel> popularJobCardList;
+
+  /// Android `isPopularJobError` — 인기 공고 조회 실패 여부.
+  final bool isPopularJobError;
 
   /// Android `CategoryChipState.queryCategoryList`에 대응 — "전체"면 null.
   List<String>? get queryCategoryList => selectedCategories.isEmpty
@@ -38,6 +42,7 @@ class HomeState {
     List<MyApplicationCardModel>? myApplicationCardList,
     List<RecentJobCardModel>? recentJobCardList,
     List<PopularJobCardModel>? popularJobCardList,
+    bool? isPopularJobError,
   }) {
     return HomeState(
       bannerList: bannerList ?? this.bannerList,
@@ -46,6 +51,7 @@ class HomeState {
           myApplicationCardList ?? this.myApplicationCardList,
       recentJobCardList: recentJobCardList ?? this.recentJobCardList,
       popularJobCardList: popularJobCardList ?? this.popularJobCardList,
+      isPopularJobError: isPopularJobError ?? this.isPopularJobError,
     );
   }
 }
@@ -102,10 +108,21 @@ class HomeNotifier extends AutoDisposeNotifier<HomeState> {
       case Ok(:final value):
         // 응답 도중 칩이 바뀌었으면 이전 요청 결과는 버린다.
         if (listEquals(state.queryCategoryList, categoryParam)) {
-          state = state.copyWith(popularJobCardList: value);
+          state = state.copyWith(
+            popularJobCardList: value,
+            isPopularJobError: false,
+          );
         }
       case Err(:final error):
         debugPrint('인기 공고 조회 실패: $error');
+        // Android `HomeErrorComponent` — 네트워크가 안 될 때 빈 목록 대신
+        // "네트워크 연결을 확인해주세요" 상태를 보여준다.
+        if (listEquals(state.queryCategoryList, categoryParam)) {
+          state = state.copyWith(
+            popularJobCardList: const [],
+            isPopularJobError: true,
+          );
+        }
     }
   }
 

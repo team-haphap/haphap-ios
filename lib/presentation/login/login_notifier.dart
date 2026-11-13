@@ -3,11 +3,13 @@ import 'dart:io' show SocketException;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../core/fcm/fcm_riverpod.dart';
+import '../../core/util/kakao_sdk_logout.dart';
 import '../../core/util/result.dart';
 import '../../core/widgets/toast/haphap_toast_trigger.dart';
 import '../../core/widgets/toast/haphap_toast_visuals.dart';
@@ -89,6 +91,9 @@ class LoginNotifier extends Notifier<LoginState> {
     state = state.copyWith(loginUiState: const LoginUiStateLoading());
 
     try {
+      // 직전 로그아웃의 카카오 SDK 정리가 끝나기 전에 로그인하면 새 토큰이
+      // 지워지므로, 끝날 때까지 기다린 뒤 시작한다.
+      await awaitPendingKakaoLogout();
       final kakaoToken = await _issueKakaoAccessToken();
       final result = await ref
           .read(authRepositoryProvider)
@@ -179,7 +184,16 @@ class LoginNotifier extends Notifier<LoginState> {
 
   void _onLoginFailure([String message = _loginFailureMessage]) {
     state = state.copyWith(loginUiState: const LoginUiStateFailure());
-    showHapHapToast(HapHapToastVisuals(message: message, isAlarm: false));
+    // 실패 직전엔 로딩 스피너가 떠 있어서 로그인 버튼(ToastBottomInset)이
+    // 화면에 없다. 바로 띄우면 버튼 높이를 모른 채 토스트가 버튼을 덮으므로,
+    // 버튼이 다시 그려진 다음 프레임에 띄운다.
+    SchedulerBinding.instance
+      ..addPostFrameCallback(
+        (_) => showHapHapToast(
+          HapHapToastVisuals(message: message, isAlarm: false),
+        ),
+      )
+      ..scheduleFrame();
   }
 
   /// 서버 실패 응답(`FailureResponse`의 status/code)으로 토스트 문구를 고른다.

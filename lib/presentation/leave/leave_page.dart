@@ -23,6 +23,7 @@ class LeavePage extends ConsumerStatefulWidget {
 
 class _LeavePageState extends ConsumerState<LeavePage> {
   final _etcReasonController = TextEditingController();
+  final _scrollController = ScrollController();
 
   @override
   void initState() {
@@ -37,6 +38,7 @@ class _LeavePageState extends ConsumerState<LeavePage> {
   @override
   void dispose() {
     _etcReasonController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -53,97 +55,126 @@ class _LeavePageState extends ConsumerState<LeavePage> {
 
     void onBackClick() => Navigator.of(context).pop();
 
+    final isKeyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+
     return Scaffold(
       backgroundColor: AppColors.white,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Column(
-            children: [
-              LeaveTopBar(onBackClick: onBackClick),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: 16),
-                      Text(
-                        '탈퇴 유의사항',
-                        style: AppTextStyles.captionMedium12.copyWith(
-                          color: AppColors.gray400,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      // TODO: 탈퇴 유의 사항 기입
-                      Container(
-                        height: 400,
-                        decoration: BoxDecoration(
-                          color: AppColors.gray200,
-                          borderRadius: BorderRadius.circular(19),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: AppColors.gray200,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        '탈퇴 사유를 선택해주세요(필수)',
-                        style: AppTextStyles.bodySemiBold14.copyWith(
-                          color: AppColors.gray700,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      for (final reason in LeaveReasonType.values)
-                        LeaveCheckItem(
-                          text: reason.text,
-                          onCheckedChange: (_) =>
-                              notifier.onReasonClick(reason),
-                          checked: reason == state.selectedReason,
-                          isEtc: reason == LeaveReasonType.etc,
-                          etcReasonController: _etcReasonController,
-                        ),
-                      const SizedBox(height: 2),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: ToastBottomInset(
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: HapHapBasicButton(
-                                    text: '취소',
-                                    textStyle: AppTextStyles.bodyBold18,
-                                    colorType: const HapHapButtonTypeCancel(),
-                                    onClick: onBackClick,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: HapHapBasicButton(
-                                    text: '탈퇴하기',
-                                    textStyle: AppTextStyles.bodyBold18,
-                                    colorType: HapHapButtonTypePrimary(
-                                      enabled: state.isButtonEnabled,
-                                    ),
-                                    onClick: () => notifier.onLeaveClick(
-                                      _etcReasonController.text,
-                                    ),
-                                  ),
-                                ),
-                              ],
+      // iOS 키보드에는 닫기 키가 없어서, 입력란 바깥을 누르면 내린다.
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              children: [
+                LeaveTopBar(onBackClick: onBackClick),
+                Expanded(
+                  // Android `d0aebeaf` — 키보드가 올라와 있는 동안 내용 높이가 바뀌면
+                  // (키보드 등장, 입력란 늘어남) 맨 아래로 스크롤해서 입력란과
+                  // 취소/탈퇴하기 버튼이 키보드 위에 함께 보이게 한다.
+                  child: NotificationListener<ScrollMetricsNotification>(
+                    onNotification: (notification) {
+                      if (isKeyboardVisible && _scrollController.hasClients) {
+                        final max = _scrollController.position.maxScrollExtent;
+                        if (_scrollController.offset != max) {
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (_scrollController.hasClients) {
+                              _scrollController.jumpTo(
+                                _scrollController.position.maxScrollExtent,
+                              );
+                            }
+                          });
+                        }
+                      }
+                      return false;
+                    },
+                    child: SingleChildScrollView(
+                      controller: _scrollController,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 16),
+                          Text(
+                            '탈퇴 유의사항',
+                            style: AppTextStyles.captionMedium12.copyWith(
+                              color: AppColors.gray400,
                             ),
                           ),
-                        ),
+                          const SizedBox(height: 24),
+                          // TODO: 탈퇴 유의 사항 기입
+                          Container(
+                            height: 400,
+                            decoration: BoxDecoration(
+                              color: AppColors.gray200,
+                              borderRadius: BorderRadius.circular(19),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          const Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: AppColors.gray200,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            '탈퇴 사유를 선택해주세요(필수)',
+                            style: AppTextStyles.bodySemiBold14.copyWith(
+                              color: AppColors.gray700,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          for (final reason in LeaveReasonType.values)
+                            LeaveCheckItem(
+                              text: reason.text,
+                              onCheckedChange: (_) =>
+                                  notifier.onReasonClick(reason),
+                              checked: reason == state.selectedReason,
+                              isEtc: reason == LeaveReasonType.etc,
+                              etcReasonController: _etcReasonController,
+                            ),
+                          const SizedBox(height: 2),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: ToastBottomInset(
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: HapHapBasicButton(
+                                        text: '취소',
+                                        textStyle: AppTextStyles.bodyBold18,
+                                        colorType:
+                                            const HapHapButtonTypeCancel(),
+                                        onClick: onBackClick,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: HapHapBasicButton(
+                                        text: '탈퇴하기',
+                                        textStyle: AppTextStyles.bodyBold18,
+                                        colorType: HapHapButtonTypePrimary(
+                                          enabled: state.isButtonEnabled,
+                                        ),
+                                        onClick: () => notifier.onLeaveClick(
+                                          _etcReasonController.text,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

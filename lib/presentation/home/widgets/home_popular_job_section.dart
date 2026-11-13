@@ -7,6 +7,7 @@ import '../../../data/model/home/popular_job_card_model.dart';
 import '../../../domain/entity/home/job_category.dart';
 import 'home_card_title.dart';
 import 'home_empty.dart';
+import 'home_error.dart';
 
 const _maxPopularCardCount = 10;
 
@@ -15,12 +16,16 @@ class HomePopularJobSection extends StatefulWidget {
   const HomePopularJobSection({
     super.key,
     required this.popularJobCardList,
+    required this.isError,
     required this.selectedCategories,
     required this.onFilterClick,
     required this.onPopularCardClick,
   });
 
   final List<PopularJobCardModel> popularJobCardList;
+
+  /// 인기 공고 조회에 실패했으면 true — 네트워크 오류 상태를 보여준다.
+  final bool isError;
 
   /// 비어있으면 "전체" 선택을 의미한다.
   final Set<JobCategory> selectedCategories;
@@ -70,8 +75,10 @@ class _HomePopularJobSectionState extends State<HomePopularJobSection> {
             onFilterClick: widget.onFilterClick,
           ),
           const SizedBox(height: 14),
-          if (visible.isEmpty)
-            const HomeEmpty(text: '최근 결과가 올라온 공고가 없습니다')
+          if (widget.isError)
+            const HomeError(text: '네트워크 연결을 확인해주세요')
+          else if (visible.isEmpty)
+            const HomeEmpty(text: '카테고리에 해당하는 공고가 없어요')
           else
             // Android `LazyRow(Modifier.fillMaxWidth())`처럼 전체 폭을 차지해야 카드가
             // 왼쪽부터 채워진다(감싸지 않으면 Column이 가운데로 정렬한다).

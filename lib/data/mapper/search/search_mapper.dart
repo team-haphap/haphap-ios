@@ -25,7 +25,7 @@ extension PopularItemDtoMapper on PopularItemDto {
     id: id,
     imageUrl: imageUrl,
     category: category,
-    nextStage: nextStage,
+    nextStage: nextStage ?? '',
     dDay: daysUntilNextStage,
     title: title,
     companyName: companyName,

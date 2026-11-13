@@ -68,6 +68,11 @@ class _NavigationPageState extends ConsumerState<NavigationPage> {
     /// 자체 하단 CTA 버튼을 쓰므로 공용 5탭 바를 숨긴다.
     final isBottomBarVisible = currentTab != AppNavTab.register;
 
+    // Scaffold는 bottomNavigationBar가 있으면(숨김용 SizedBox.shrink 포함)
+    // body의 하단 안전영역(홈 인디케이터)을 지운다. 바텀 바를 숨기는 등록
+    // 탭에서는 그 값을 되살려야 CTA 버튼이 홈 인디케이터 위로 올라온다.
+    final outerMediaQuery = MediaQuery.of(context);
+
     return Scaffold(
       backgroundColor: AppColors.white,
       body: SafeArea(
@@ -79,7 +84,24 @@ class _NavigationPageState extends ConsumerState<NavigationPage> {
           switchOutCurve: Curves.fastOutSlowIn,
           layoutBuilder: (current, previous) =>
               Stack(fit: StackFit.expand, children: [...previous, ?current]),
-          child: KeyedSubtree(key: ValueKey(currentTab), child: page),
+          child: KeyedSubtree(
+            key: ValueKey(currentTab),
+            child: isBottomBarVisible
+                ? page
+                : Builder(
+                    builder: (context) => MediaQuery(
+                      data: MediaQuery.of(context).copyWith(
+                        padding: MediaQuery.paddingOf(
+                          context,
+                        ).copyWith(bottom: outerMediaQuery.padding.bottom),
+                        viewPadding: MediaQuery.viewPaddingOf(
+                          context,
+                        ).copyWith(bottom: outerMediaQuery.viewPadding.bottom),
+                      ),
+                      child: page,
+                    ),
+                  ),
+          ),
         ),
       ),
       // Android `MainBottomBar`의 AnimatedVisibility(fade + 아래로 slide)에 대응.

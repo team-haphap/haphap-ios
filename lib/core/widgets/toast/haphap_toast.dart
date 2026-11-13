@@ -12,7 +12,11 @@ class HapHapToast extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Android `HapHapToast`의 `fillMaxWidth()`에 대응. 토스트 호스트의
+    // AnimatedSwitcher가 제약을 느슨하게 풀기 때문에 너비를 직접 꽉 채워야
+    // 글자 길이만큼만 줄어든 작은 토스트가 되지 않는다.
     return Container(
+      width: double.infinity,
       decoration: BoxDecoration(
         color: AppColors.gray600,
         borderRadius: BorderRadius.circular(6),

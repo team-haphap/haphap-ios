@@ -106,7 +106,12 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
   }
 
   /// Android `observeSearchInput`(디바운스)에 대응 — 페이지에서 디바운스한 뒤 호출한다.
+  /// 입력이 바뀌는 즉시(디바운스 전) 호출된다. 이 값과 다른 검색어의
+  /// 자동완성 응답은 [getSearchingList]에서 버린다.
+  void onRawInputChanged(String text) => _latestQuery = text;
+
   void onQueryChanged(String text) {
+    _latestQuery = text;
     if (text.trim().isEmpty) {
       state = state.copyWith(
         searchAutoCompleteList: const [],
@@ -123,8 +128,14 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
     }
   }
 
+  /// 가장 최근에 입력된 검색어. 늦게 도착한 이전 자동완성 응답을 버리는 데 쓴다.
+  String _latestQuery = '';
+
   Future<void> getSearchingList(String? q) async {
     final result = await ref.read(searchRepositoryProvider).getSearchingList(q);
+    // Android `0a909bba` — 검색어를 지운 뒤 이전 요청의 응답이 늦게 와서
+    // 자동완성 목록이 다시 채워지지 않도록, 지금 검색어의 응답만 반영한다.
+    if (q != _latestQuery) return;
     switch (result) {
       case Ok(:final value):
         state = state.copyWith(

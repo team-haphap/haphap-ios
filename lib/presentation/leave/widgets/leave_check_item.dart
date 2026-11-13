@@ -8,7 +8,8 @@ import '../../../core/extensions/no_ripple_clickable.dart';
 import '../../../core/extensions/string_ext.dart';
 import '../../../core/widgets/textfield/haphap_basic_text_field.dart';
 
-const _etcReasonMaxLength = 150;
+/// 탈퇴 [기타] 사유 최대 글자 수(앞 공백 제외).
+const etcReasonMaxLength = 150;
 
 /// Android `LeaveCheckItem.kt`에 대응. [isEtc]이고 선택된 상태면 사유 입력란을
 /// 함께 보여준다.
@@ -59,34 +60,31 @@ class LeaveCheckItem extends StatelessWidget {
           if (isEtc && checked) ...[
             const SizedBox(height: 12),
             Container(
-              constraints: const BoxConstraints(minHeight: 103),
+              // Android `heightIn(min = 103.dp, max = 159.dp)` — 공백/줄바꿈을
+              // 계속 입력해도 입력란이 끝없이 늘어나지 않고 안에서 스크롤된다.
+              constraints: const BoxConstraints(minHeight: 103, maxHeight: 159),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
               decoration: BoxDecoration(
                 color: AppColors.gray100,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  HapHapBasicTextField(
-                    controller: etcReasonController,
-                    textColor: AppColors.gray500,
-                    textStyle: AppTextStyles.captionRegular11,
-                    placeholder: '최대 150자까지 입력이 가능해요.',
-                    placeholderColor: AppColors.gray300,
-                    placeholderStyle: AppTextStyles.captionRegular11,
-                    maxLines: null,
-                    keyboardType: TextInputType.multiline,
-                    inputFormatters: [
-                      TextInputFormatter.withFunction(
-                        (oldValue, newValue) =>
-                            newValue.text.trimLeft().graphemeLength >
-                                _etcReasonMaxLength
-                            ? oldValue
-                            : newValue,
-                      ),
-                    ],
+                  Flexible(
+                    child: HapHapBasicTextField(
+                      controller: etcReasonController,
+                      textColor: AppColors.gray500,
+                      textStyle: AppTextStyles.captionRegular11,
+                      placeholder: '최대 150자까지 입력이 가능해요.',
+                      placeholderColor: AppColors.gray300,
+                      placeholderStyle: AppTextStyles.captionRegular11,
+                      maxLines: null,
+                      keyboardType: TextInputType.multiline,
+                      inputFormatters: const [_EtcReasonLengthFormatter()],
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Align(
@@ -94,7 +92,7 @@ class LeaveCheckItem extends StatelessWidget {
                     child: ValueListenableBuilder<TextEditingValue>(
                       valueListenable: etcReasonController,
                       builder: (context, value, _) => Text(
-                        '${value.text.trimLeft().graphemeLength}/$_etcReasonMaxLength',
+                        '${value.text.trimLeft().graphemeLength.clamp(0, etcReasonMaxLength)}/$etcReasonMaxLength',
                         style: AppTextStyles.captionRegular11.copyWith(
                           color: AppColors.gray400,
                         ),
@@ -107,6 +105,36 @@ class LeaveCheckItem extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// 앞쪽 공백을 뺀 글자 수가 [etcReasonMaxLength]를 넘지 않게 자른다.
+///
+/// iOS 한글 입력은 자모를 조합하는 동안(composing) 값이 계속 바뀌는데, 그 사이에
+/// 입력을 되돌리면 조합이 깨진다. 그래서 조합 중에는 그대로 두고, 조합이 끝난 뒤
+/// 넘친 만큼만 잘라낸다(Flutter `MaxLengthEnforcement.truncateAfterCompositionEnds`와 같은 방식).
+class _EtcReasonLengthFormatter extends TextInputFormatter {
+  const _EtcReasonLengthFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final text = newValue.text;
+    final body = text.trimLeft();
+    if (body.graphemeLength <= etcReasonMaxLength) return newValue;
+    if (newValue.composing.isValid && !newValue.composing.isCollapsed) {
+      return newValue;
+    }
+
+    final leading = text.substring(0, text.length - body.length);
+    final truncated =
+        leading + body.characters.take(etcReasonMaxLength).toString();
+    return TextEditingValue(
+      text: truncated,
+      selection: TextSelection.collapsed(offset: truncated.length),
     );
   }
 }

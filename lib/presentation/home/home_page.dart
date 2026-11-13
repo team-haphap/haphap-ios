@@ -119,6 +119,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 ],
                 HomePopularJobSection(
                   popularJobCardList: state.popularJobCardList,
+                  isError: state.isPopularJobError,
                   selectedCategories: state.selectedCategories,
                   onFilterClick: notifier.updateSelectedChips,
                   onPopularCardClick: _navigateToJobDetail,
