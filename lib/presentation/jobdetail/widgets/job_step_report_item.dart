@@ -40,48 +40,53 @@ class JobStepReportItem extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 20),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  time,
-                  style: AppTextStyles.captionRegular11.copyWith(
-                    color: AppColors.gray600,
+            child: LayoutBuilder(
+              builder: (context, constraints) => Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Text(
+                    time,
+                    style: AppTextStyles.captionRegular11.copyWith(
+                      color: AppColors.gray600,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '새 제보 등록!',
-                        style: AppTextStyles.bodySemiBold14.copyWith(
-                          color: AppColors.gray800,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '새 제보 등록!',
+                          style: AppTextStyles.bodySemiBold14.copyWith(
+                            color: AppColors.gray800,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        content,
-                        style: AppTextStyles.captionRegular11.copyWith(
-                          color: AppColors.gray600,
+                        const SizedBox(height: 8),
+                        Text(
+                          content,
+                          style: AppTextStyles.captionRegular11.copyWith(
+                            color: AppColors.gray600,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 16),
-                // 디자인 QA — 전형명이 길어도 '익명의 오리가~' 문장이 좁아지지
-                // 않도록 칩 폭을 제한하고 넘치면 말줄임한다.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 110),
-                  child: HapHapStatusChip(
-                    text: stage,
-                    type: StatusChipType.stage,
+                  const SizedBox(width: 16),
+                  // 디자인 QA — 전형명이 길어도 '익명의 오리가~' 문장이 좁아지지
+                  // 않도록 칩 폭을 줄 폭의 110/320(디자인 최대 칩 비율)으로
+                  // 제한하고, 넘치면 말줄임 없이 칩 안에서 줄바꿈한다.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: constraints.maxWidth * 110 / 320,
+                    ),
+                    child: HapHapStatusChip(
+                      text: stage,
+                      type: StatusChipType.stage,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           const Divider(height: 1, thickness: 1, color: AppColors.gray100),

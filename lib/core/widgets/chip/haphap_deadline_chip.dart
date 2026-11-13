@@ -25,13 +25,13 @@ class HapHapDeadlineChip extends StatelessWidget {
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          // 폭이 모자라면 전형명 쪽을 말줄임하고 D-day는 항상 보이게 한다.
+          // QA 시트 '긴 전형명 두 줄 처리'(말줄임·잘림 없음) / Android와 같이
+          // 폭이 모자라면 전형명 쪽이 줄바꿈되고 D-day는 쪼개지지 않게 둔다.
           Flexible(
             child: Text(
               stage.isEmpty ? '발표' : '$stage 발표',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: AppTextStyles.captionMedium10.copyWith(
                 color: AppColors.gray600,
               ),

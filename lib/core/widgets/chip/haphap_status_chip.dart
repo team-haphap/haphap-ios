@@ -26,11 +26,9 @@ class HapHapStatusChip extends StatelessWidget {
         color: AppColors.sub100,
         borderRadius: BorderRadius.circular(100),
       ),
-      // 폭이 제한되면(예: 새 제보 목록) 한 줄로 말줄임한다.
+      // 폭이 제한되면(예: 새 제보 목록) 말줄임 없이 칩 안에서 줄바꿈된다.
       child: Text(
         text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
         style: _textStyle.copyWith(color: AppColors.primary500),
       ),
     );

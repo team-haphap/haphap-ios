@@ -48,6 +48,7 @@ class CalendarPostingCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Row(
                     mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Flexible(
                         child: HapHapInfoChip(

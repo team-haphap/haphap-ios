@@ -116,12 +116,15 @@ class _LeavePageState extends ConsumerState<LeavePage> {
                             ),
                           ),
                           const SizedBox(height: 24),
-                          // TODO: 탈퇴 유의 사항 기입
-                          Container(
-                            height: 400,
-                            decoration: BoxDecoration(
-                              color: AppColors.gray200,
-                              borderRadius: BorderRadius.circular(19),
+                          // 디자인 '회원탈퇴_1' — 정책 안내는 공백 처리된 자리표시
+                          // 박스(320×286). 화면 폭에 맞춰 같은 비율로 늘고 준다.
+                          AspectRatio(
+                            aspectRatio: 320 / 286,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: AppColors.gray200,
+                                borderRadius: BorderRadius.circular(19),
+                              ),
                             ),
                           ),
                           const SizedBox(height: 12),

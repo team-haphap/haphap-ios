@@ -61,8 +61,10 @@ class HapHapCard extends StatelessWidget {
               children: [
                 // Compose Row는 공간이 모자라면 자식을 줄이지만 Flutter Row는
                 // 카드 밖으로 넘친다. 칩을 Flexible로 감싸 카드 폭 안에서
-                // 줄어들고(말줄임) 넘치지 않게 한다.
+                // 줄어들고, 글자는 말줄임 없이 줄바꿈된다(Android와 같음).
                 Row(
+                  // Android Row 기본값(Top)처럼 칩이 줄바꿈돼도 위쪽에 맞춘다.
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (category.trim().isNotEmpty)
                       Flexible(

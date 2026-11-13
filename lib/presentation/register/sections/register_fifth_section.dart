@@ -28,11 +28,14 @@ class RegisterFifthSection extends StatelessWidget {
             ),
           ),
           const Expanded(flex: 136, child: SizedBox()),
-          Center(
-            child: Image.asset(
-              'assets/images/register/img_register_check.png',
-              width: 210,
-              height: 210,
+          // 디자인 콘텐츠 폭 320 중 210 — 화면 폭 비율로 크기를 맞춘다.
+          FractionallySizedBox(
+            widthFactor: 210 / 320,
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: Image.asset(
+                'assets/images/register/img_register_check.png',
+              ),
             ),
           ),
           const Expanded(flex: 210, child: SizedBox()),

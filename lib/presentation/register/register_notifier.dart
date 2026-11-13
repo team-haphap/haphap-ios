@@ -382,15 +382,11 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
     }
   }
 
+  /// Android `RegisterViewModel.finish()`(#141 이후) — 결과와 상관없이 공고
+  /// 상세에서 왔으면 그 상세로, 탭에서 왔으면 홈으로 돌아간다. 합격 결과도
+  /// 인증 승인 전이라 서버가 합격카드를 내려주지 않으므로(card == null)
+  /// 합격카드 화면으로 보내면 버튼이 아무 동작도 하지 않았다.
   void onFinishClick() {
-    if (state.selectedResult == PassResultStatusButton.pass) {
-      final card = state.registrationResult?.card;
-      if (card != null) {
-        state = state.copyWith(sideEffect: NavigateToPassCard(card));
-      }
-      return;
-    }
-
     final jobId = _jobId;
     if (jobId != null) {
       state = state.copyWith(sideEffect: NavigateToJobDetail(jobId));
