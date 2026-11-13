@@ -61,15 +61,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final scheme = uri?.scheme.toLowerCase();
     if (uri == null || (scheme != 'http' && scheme != 'https')) return;
     try {
-      // Instagram 앱이 링크를 피드로 여는 경우에도 게시물 경로를 유지한다.
-      final isInstagram =
-          uri.host == 'instagram.com' || uri.host.endsWith('.instagram.com');
-      await launchUrl(
-        uri,
-        mode: isInstagram
-            ? LaunchMode.inAppBrowserView
-            : LaunchMode.externalApplication,
-      );
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
       // Android도 `runCatching`으로 실패를 무시한다.
     }
