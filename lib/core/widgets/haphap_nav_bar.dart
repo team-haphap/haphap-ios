@@ -12,11 +12,13 @@ class _NavItemSpec {
     required this.tab,
     required this.label,
     required this.iconAsset,
+    this.iconData,
   });
 
   final AppNavTab tab;
   final String label;
   final String iconAsset;
+  final IconData? iconData;
 }
 
 const _navItems = [
@@ -42,7 +44,8 @@ const _navItems = [
   ),
   _NavItemSpec(
     tab: AppNavTab.my,
-    label: '마이',
+    label: '커뮤니티',
+    iconData: Icons.forum_outlined,
     iconAsset: 'assets/icons/nav/icn_my.svg',
   ),
 ];
@@ -109,12 +112,14 @@ class _NavItem extends StatelessWidget {
             width: 24,
             height: 24,
             child: Center(
-              child: SvgPicture.asset(
-                spec.iconAsset,
-                width: 24,
-                height: 24,
-                colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-              ),
+              child: spec.iconData != null
+                  ? Icon(spec.iconData, size: 24, color: color)
+                  : SvgPicture.asset(
+                      spec.iconAsset,
+                      width: 24,
+                      height: 24,
+                      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+                    ),
             ),
           ),
           const SizedBox(height: 6),

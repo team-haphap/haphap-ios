@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/type/card_type.dart';
+import '../../../core/type/button_type.dart';
+import '../../../core/constants/app_text_styles.dart';
+import '../../../core/widgets/button/haphap_basic_button.dart';
+import '../../../core/widgets/circular_progress_indicator/haphap_circular_progress_indicator.dart';
 import '../../../core/widgets/card/haphap_card.dart';
 import '../../../core/widgets/chip/haphap_category_chip_list.dart';
 import '../../../data/model/home/popular_job_card_model.dart';
@@ -14,12 +18,18 @@ const _maxPopularCardCount = 10;
 class HomePopularJobSection extends StatefulWidget {
   const HomePopularJobSection({
     super.key,
+    required this.isLoading,
+    required this.hasError,
+    required this.onRetry,
     required this.popularJobCardList,
     required this.selectedCategories,
     required this.onFilterClick,
     required this.onPopularCardClick,
   });
 
+  final bool isLoading;
+  final bool hasError;
+  final VoidCallback onRetry;
   final List<PopularJobCardModel> popularJobCardList;
 
   /// 비어있으면 "전체" 선택을 의미한다.
@@ -70,8 +80,28 @@ class _HomePopularJobSectionState extends State<HomePopularJobSection> {
             onFilterClick: widget.onFilterClick,
           ),
           const SizedBox(height: 14),
-          if (visible.isEmpty)
-            const HomeEmpty(text: '최근 결과가 올라온 공고가 없습니다')
+          if (widget.hasError) ...[
+            const HomeEmpty(text: '공고를 불러오지 못했어요'),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: HapHapBasicButton(
+                text: '다시 시도',
+                textStyle: AppTextStyles.captionSemiBold12,
+                colorType: const HapHapButtonTypePrimary(),
+                onClick: widget.onRetry,
+              ),
+            ),
+          ] else if (widget.isLoading)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: HapHapCircularProgressIndicator(),
+            )
+          else if (visible.isEmpty)
+            HomeEmpty(
+              text: widget.selectedCategories.isEmpty
+                  ? '최근 결과가 올라온 공고가 없습니다'
+                  : '선택한 카테고리의 공고가 없습니다',
+            )
           else
             // Android `LazyRow(Modifier.fillMaxWidth())`처럼 전체 폭을 차지해야 카드가
             // 왼쪽부터 채워진다(감싸지 않으면 Column이 가운데로 정렬한다).

@@ -23,6 +23,8 @@ class HomeMyApplicationSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (myApplicationCardList.isEmpty) return const SizedBox.shrink();
+
     final visible = myApplicationCardList
         .take(_maxMyApplicationCardCount)
         .toList();

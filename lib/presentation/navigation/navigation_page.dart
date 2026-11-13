@@ -8,14 +8,14 @@ import '../calendar/calendar_page.dart';
 import '../home/home_page.dart';
 import '../jobdetail/job_detail_page.dart';
 import '../joblist/job_list_page.dart';
-import '../mypage/mypage_page.dart';
+import 'community_coming_soon_page.dart';
 import '../register/register_page.dart';
 import 'navigation_riverpod.dart';
 
 const _tabTransitionDuration = Duration(milliseconds: 700);
 const _bottomBarTransitionDuration = Duration(milliseconds: 300);
 
-/// 5개 탭(홈/리스트/등록/캘린더/마이)을 호스팅한다.
+/// 5개 탭(홈/리스트/등록/캘린더/커뮤니티)을 호스팅한다.
 class NavigationPage extends ConsumerStatefulWidget {
   const NavigationPage({super.key});
 
@@ -55,13 +55,13 @@ class _NavigationPageState extends ConsumerState<NavigationPage> {
 
     // Android `MainAppState.navigate`는 탭을 옮길 때 이전 탭 화면을 백스택에서
     // 지운다(popUpTo inclusive). 그래서 현재 탭 하나만 그리고, 탭을 떠나면 그
-    // 화면의 상태(autoDispose)도 함께 사라져 다시 들어오면 처음부터 시작한다.
+    // 화면의 상태(autoDispose)도 함께 사라진다. 홈은 세션 캐시를 별도로 유지한다.
     final page = switch (currentTab) {
       AppNavTab.home => const HomePage(),
       AppNavTab.list => const JobListPage(),
       AppNavTab.register => const RegisterPage(),
       AppNavTab.calendar => const CalendarPage(),
-      AppNavTab.my => const MyPagePage(),
+      AppNavTab.my => const CommunityComingSoonPage(),
     };
 
     /// Android `MainScreen.kt`의 `isBottomBarVisible`에 대응 — 등록 탭은

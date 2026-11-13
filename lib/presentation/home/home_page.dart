@@ -6,6 +6,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/widgets/haphap_nav_bar.dart';
 import '../../core/widgets/searchbar/haphap_search_bar.dart';
 import '../jobdetail/job_detail_page.dart';
+import '../mypage/mypage_page.dart';
 import '../navigation/navigation_riverpod.dart';
 import '../search/search_page.dart';
 import 'home_riverpod.dart';
@@ -32,7 +33,11 @@ class _HomePageState extends ConsumerState<HomePage> {
     // Android `LifecycleEventEffect(ON_RESUME)`에 대응 — 최초 진입, 앱 복귀,
     // 홈 탭 재진입, 상세/검색 화면에서 돌아올 때 사용자 섹션을 갱신한다.
     _lifecycleListener = AppLifecycleListener(onResume: _refreshUserSections);
-    Future.microtask(_refreshUserSections);
+    Future.microtask(() {
+      if (!mounted) return;
+      ref.read(homeProvider.notifier).resetCategoriesOnEntry();
+      _refreshUserSections();
+    });
   }
 
   @override
@@ -84,7 +89,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           HomeTopBar(
             point: 100, // TODO: 추후 마이페이지 개발 후 연결
             onPointClick: () {},
-            onProfileClick: () {},
+            onProfileClick: () => _push(const SafeArea(child: MyPagePage())),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -118,6 +123,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                   const SizedBox(height: 12),
                 ],
                 HomePopularJobSection(
+                  isLoading: state.popularLoading,
+                  hasError: state.popularError,
+                  onRetry: notifier.retryPopularPostings,
                   popularJobCardList: state.popularJobCardList,
                   selectedCategories: state.selectedCategories,
                   onFilterClick: notifier.updateSelectedChips,
