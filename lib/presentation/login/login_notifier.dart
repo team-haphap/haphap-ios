@@ -17,10 +17,14 @@ import 'login_riverpod.dart';
 const _loginFailureMessage = '로그인에 실패했어요. 다시 시도해주세요.';
 const _signUpFailureMessage = '가입을 완료하지 못했어요. 다시 시도해주세요.';
 const _alreadyRegisteredMessage = '이미 가입된 계정이 있어요.';
+const _withdrawalInProgressMessage = '탈퇴 처리 중인 계정이에요. 잠시 후 다시 시도해주세요.';
 
 /// 신규 가입 시 필수 동의항목(이메일/이름)을 거부해 가입이 안 된 경우의 서버 code.
 const _signUpFailureCodes = {'EMAIL_REQUIRED', 'NAME_REQUIRED'};
 const _httpConflict = 409;
+
+/// 탈퇴 직후 소셜 연동 해제가 끝나기 전에 같은 계정으로 로그인한 경우(403).
+const _withdrawalInProgressCode = 'WITHDRAWAL_IN_PROGRESS';
 
 /// 로그인 전 네트워크 확인에 쓰는 카카오 인증 서버 호스트와 제한 시간.
 const _networkProbeHost = 'kauth.kakao.com';
@@ -248,6 +252,7 @@ class LoginNotifier extends Notifier<LoginState> {
   /// 서버 실패 응답(`FailureResponse`의 status/code)으로 토스트 문구를 고른다.
   /// - 필수 동의항목 미동의(400 EMAIL_REQUIRED / NAME_REQUIRED) → 가입 실패
   /// - 이미 다른 방식으로 가입된 계정(409) → 이미 가입된 계정
+  /// - 탈퇴 후 연동 해제 진행 중(403 WITHDRAWAL_IN_PROGRESS) → 잠시 후 재시도
   /// - 그 외 → 로그인 실패
   String _failureMessageOf(Object error) {
     if (error is! DioException) return _loginFailureMessage;
@@ -255,6 +260,7 @@ class LoginNotifier extends Notifier<LoginState> {
     if (response?.statusCode == _httpConflict) return _alreadyRegisteredMessage;
     final data = response?.data;
     final code = data is Map ? data['code'] : null;
+    if (code == _withdrawalInProgressCode) return _withdrawalInProgressMessage;
     if (_signUpFailureCodes.contains(code)) return _signUpFailureMessage;
     return _loginFailureMessage;
   }
