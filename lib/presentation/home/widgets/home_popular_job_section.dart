@@ -85,7 +85,11 @@ class _HomePopularJobSectionState extends State<HomePopularJobSection> {
               child: CircularProgressIndicator(),
             )
           else if (visible.isEmpty)
-            const HomeEmpty(text: '최근 결과가 올라온 공고가 없습니다')
+            HomeEmpty(
+              text: widget.selectedCategories.isEmpty
+                  ? '인기 공고가 없습니다'
+                  : '선택한 카테고리의 공고가 없습니다',
+            )
           else
             // Android `LazyRow(Modifier.fillMaxWidth())`처럼 전체 폭을 차지해야 카드가
             // 왼쪽부터 채워진다(감싸지 않으면 Column이 가운데로 정렬한다).
