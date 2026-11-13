@@ -16,7 +16,7 @@ class JobStageStepRow extends StatelessWidget {
     // Android `LazyRow`처럼 높이는 내용에 맞춘다.
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 13),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -39,8 +39,9 @@ class _JobStageStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = jobStageStepStyle(step.status);
 
+    // Android #136 — 칸 폭 60 고정, 번호 → 상태 → 전형명(2줄, 말줄임) 순서.
     return Container(
-      constraints: const BoxConstraints(minWidth: 46),
+      width: 60,
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -63,13 +64,16 @@ class _JobStageStep extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            step.stageName,
-            style: style.stageNameStyle.copyWith(color: AppColors.gray800),
-          ),
-          SizedBox(height: style.stateSpacerHeight),
-          Text(
             style.stateText,
             style: style.stateTextStyle.copyWith(color: style.stateTextColor),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            step.stageName,
+            style: style.stageNameStyle.copyWith(color: AppColors.gray800),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
           ),
         ],
       ),

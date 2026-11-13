@@ -23,8 +23,9 @@ class JobStepReportItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 디자인 QA — 라이팅 통일: 결과 문장은 모두 느낌표 없이 끝낸다.
     final content = switch (result) {
-      JobStepReportType.pass => '$nickName이(가) 합격 결과를 공유했어요!',
+      JobStepReportType.pass => '$nickName이(가) 합격 결과를 공유했어요',
       JobStepReportType.fail => '$nickName이(가) 불합격 결과를 공유했어요',
       JobStepReportType.pending => '$nickName이(가) 대기 상태를 공유했어요',
     };
@@ -71,7 +72,15 @@ class JobStepReportItem extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 16),
-                HapHapStatusChip(text: stage, type: StatusChipType.stage),
+                // 디자인 QA — 전형명이 길어도 '익명의 오리가~' 문장이 좁아지지
+                // 않도록 칩 폭을 제한하고 넘치면 말줄임한다.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 110),
+                  child: HapHapStatusChip(
+                    text: stage,
+                    type: StatusChipType.stage,
+                  ),
+                ),
               ],
             ),
           ),

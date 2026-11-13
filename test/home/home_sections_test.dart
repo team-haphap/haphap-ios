@@ -42,7 +42,7 @@ void main() {
   testWidgets('loading does not flash an empty result', (tester) async {
     await tester.pumpWidget(popular(loading: true));
     expect(find.byType(HapHapCircularProgressIndicator), findsOneWidget);
-    expect(find.text('최근 결과가 올라온 공고가 없습니다'), findsNothing);
+    expect(find.text('오늘 발표 예상 공고가 없습니다'), findsNothing);
   });
 
   testWidgets('error shows network error view and hides empty result', (
@@ -50,16 +50,15 @@ void main() {
   ) async {
     await tester.pumpWidget(popular(error: true));
     expect(find.text('네트워크 연결을 확인해주세요'), findsOneWidget);
-    expect(find.text('최근 결과가 올라온 공고가 없습니다'), findsNothing);
+    expect(find.text('오늘 발표 예상 공고가 없습니다'), findsNothing);
   });
 
-  testWidgets('category and all-category empty messages are distinct', (
+  testWidgets('empty state uses the design message for all and category', (
     tester,
   ) async {
     await tester.pumpWidget(popular());
-    expect(find.text('최근 결과가 올라온 공고가 없습니다'), findsOneWidget);
+    expect(find.text('오늘 발표 예상 공고가 없습니다'), findsOneWidget);
     await tester.pumpWidget(popular(categories: {JobCategory.planning}));
-    expect(find.text('카테고리에 해당하는 공고가 없어요'), findsOneWidget);
-    expect(find.text('최근 결과가 올라온 공고가 없습니다'), findsNothing);
+    expect(find.text('오늘 발표 예상 공고가 없습니다'), findsOneWidget);
   });
 }

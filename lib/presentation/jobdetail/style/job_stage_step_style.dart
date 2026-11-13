@@ -11,7 +11,6 @@ class JobStageStepStyle {
     required this.numberColor,
     required this.stageNameStyle,
     required this.stateText,
-    required this.stateSpacerHeight,
     required this.stateTextColor,
     required this.stateTextStyle,
   });
@@ -20,7 +19,6 @@ class JobStageStepStyle {
   final Color numberColor;
   final TextStyle stageNameStyle;
   final String stateText;
-  final double stateSpacerHeight;
   final Color stateTextColor;
   final TextStyle stateTextStyle;
 }
@@ -41,10 +39,7 @@ JobStageStepStyle jobStageStepStyle(JobStepStatus status) {
       JobStepStatus.inProgress => '진행중',
       JobStepStatus.upcoming => '대기',
     },
-    stateSpacerHeight: isActive ? 3 : 2,
     stateTextColor: isActive ? AppColors.primary100 : AppColors.gray300,
-    stateTextStyle: isActive
-        ? AppTextStyles.captionMedium10
-        : AppTextStyles.captionRegular10,
+    stateTextStyle: AppTextStyles.captionMedium10,
   );
 }

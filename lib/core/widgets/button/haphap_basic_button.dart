@@ -83,10 +83,14 @@ class HapHapBasicButton extends StatelessWidget {
               : style.disabledBackgroundColor,
           borderRadius: BorderRadius.circular(8),
         ),
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        // Android #136 — 긴 전형명은 2줄까지 가운데 정렬, 넘치면 말줄임.
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
         alignment: Alignment.center,
         child: Text(
           text,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: textStyle.copyWith(
             color: isEnabled ? style.textColor : style.disabledTextColor,
           ),

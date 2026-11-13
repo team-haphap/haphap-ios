@@ -49,9 +49,11 @@ class CalendarPostingCard extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      HapHapInfoChip(
-                        chipText: '${posting.stageName} 발표 예상',
-                        type: InfoChipType.expected,
+                      Flexible(
+                        child: HapHapInfoChip(
+                          chipText: '${posting.stageName} 발표 예상',
+                          type: InfoChipType.expected,
+                        ),
                       ),
                       const SizedBox(width: 6),
                       HapHapInfoChip(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haphap_ios/core/widgets/haphap_nav_bar.dart';
 import 'package:haphap_ios/presentation/mypage/mypage_page.dart';
@@ -25,6 +26,16 @@ void main() {
     expect(find.byType(MyPagePage), findsNothing);
     expect(find.text('커뮤니티를 준비하고 있어요'), findsOneWidget);
     expect(find.text('커뮤니티'), findsOneWidget);
-    expect(find.byIcon(Icons.forum_outlined), findsOneWidget);
+    // 디자인 아이콘(ic_bottom_bar_community_24)을 쓴다.
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is SvgPicture &&
+            w.bytesLoader is SvgAssetLoader &&
+            (w.bytesLoader as SvgAssetLoader).assetName ==
+                'assets/icons/nav/icn_community.svg',
+      ),
+      findsOneWidget,
+    );
   });
 }

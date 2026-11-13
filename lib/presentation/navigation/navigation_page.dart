@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/fcm/haphap_notification.dart';
 import '../../core/widgets/haphap_nav_bar.dart';
+import '../../core/widgets/toast/toast_bottom_inset.dart';
 import '../calendar/calendar_page.dart';
 import '../home/home_page.dart';
 import '../jobdetail/job_detail_page.dart';
@@ -121,10 +122,14 @@ class _NavigationPageState extends ConsumerState<NavigationPage> {
             ? SafeArea(
                 key: const ValueKey('bottomBar'),
                 top: false,
-                child: HapHapNavBar(
-                  currentTab: currentTab,
-                  onTabSelected: (tab) =>
-                      ref.read(navigationProvider.notifier).setTab(tab),
+                // QA 시트 '토스트 위치' — 탭 화면의 토스트가 하단 탭 바와 겹치지
+                // 않도록 탭 바 높이(시스템 하단 영역 제외)만큼 띄운다.
+                child: ToastBottomInset(
+                  child: HapHapNavBar(
+                    currentTab: currentTab,
+                    onTabSelected: (tab) =>
+                        ref.read(navigationProvider.notifier).setTab(tab),
+                  ),
                 ),
               )
             : const SizedBox.shrink(),

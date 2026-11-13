@@ -30,6 +30,8 @@ class HapHapInfoChip extends StatelessWidget {
       ),
       child: Text(
         chipText,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: AppTextStyles.captionSemiBold12.copyWith(color: textColor),
       ),
     );

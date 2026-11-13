@@ -96,31 +96,50 @@ class _ProcessButtonGrid extends StatelessWidget {
       );
     }
 
-    return Column(
-      children: [
-        for (var i = 0; i < rows.length; i++) ...[
-          if (i > 0) const SizedBox(height: 4),
-          Row(
-            children: [
-              for (var j = 0; j < _processColumnCount; j++) ...[
-                if (j > 0) const SizedBox(width: 4),
-                Expanded(
-                  child: j < rows[i].length
-                      ? HapHapBasicButton(
-                          text: rows[i][j].text,
-                          textStyle: AppTextStyles.bodySemiBold14,
-                          colorType: rows[i][j].id == selectedProcessId
-                              ? const HapHapButtonTypeSelected()
-                              : const HapHapButtonTypeUnSelected(),
-                          onClick: () => onProcessSelected(rows[i][j].id),
-                        )
-                      : const SizedBox.shrink(),
+    // Android #136 — 버튼 비율 104:64. 좁은 화면에서 2줄 전형명이 잘리지
+    // 않도록 비율 높이는 최소값으로만 쓰고, 한 줄의 버튼들은 같은 높이로 늘어난다.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final itemWidth =
+            (constraints.maxWidth - 4 * (_processColumnCount - 1)) /
+            _processColumnCount;
+        final minHeight = itemWidth * 64 / 104;
+        return Column(
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) const SizedBox(height: 4),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var j = 0; j < _processColumnCount; j++) ...[
+                      if (j > 0) const SizedBox(width: 4),
+                      Expanded(
+                        child: j < rows[i].length
+                            ? ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: minHeight,
+                                ),
+                                child: HapHapBasicButton(
+                                  text: rows[i][j].text,
+                                  textStyle: AppTextStyles.bodySemiBold14,
+                                  colorType: rows[i][j].id == selectedProcessId
+                                      ? const HapHapButtonTypeSelected()
+                                      : const HapHapButtonTypeUnSelected(),
+                                  onClick: () =>
+                                      onProcessSelected(rows[i][j].id),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
+              ),
             ],
-          ),
-        ],
-      ],
+          ],
+        );
+      },
     );
   }
 }

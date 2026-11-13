@@ -89,7 +89,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           HomeTopBar(
             point: 100, // TODO: 추후 마이페이지 개발 후 연결
             onPointClick: () {},
-            onProfileClick: () => _push(const SafeArea(child: MyPagePage())),
+            onProfileClick: () => _push(const MyPagePage()),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),

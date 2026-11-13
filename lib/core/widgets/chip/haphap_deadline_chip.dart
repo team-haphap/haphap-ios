@@ -26,10 +26,15 @@ class HapHapDeadlineChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            stage.isEmpty ? '발표' : '$stage 발표',
-            style: AppTextStyles.captionMedium10.copyWith(
-              color: AppColors.gray600,
+          // 폭이 모자라면 전형명 쪽을 말줄임하고 D-day는 항상 보이게 한다.
+          Flexible(
+            child: Text(
+              stage.isEmpty ? '발표' : '$stage 발표',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.captionMedium10.copyWith(
+                color: AppColors.gray600,
+              ),
             ),
           ),
           const SizedBox(width: 2),

@@ -85,11 +85,8 @@ class _HomePopularJobSectionState extends State<HomePopularJobSection> {
               child: HapHapCircularProgressIndicator(),
             )
           else if (visible.isEmpty)
-            HomeEmpty(
-              text: widget.selectedCategories.isEmpty
-                  ? '최근 결과가 올라온 공고가 없습니다'
-                  : '카테고리에 해당하는 공고가 없어요',
-            )
+            // 디자인 '홈_초기화면_특정 카테고리에 공고x'(1차 QA 새로운 뷰) 문구.
+            const HomeEmpty(text: '오늘 발표 예상 공고가 없습니다')
           else
             // Android `LazyRow(Modifier.fillMaxWidth())`처럼 전체 폭을 차지해야 카드가
             // 왼쪽부터 채워진다(감싸지 않으면 Column이 가운데로 정렬한다).

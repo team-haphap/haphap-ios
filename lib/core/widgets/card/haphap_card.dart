@@ -59,16 +59,24 @@ class HapHapCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Compose Row는 공간이 모자라면 자식을 줄이지만 Flutter Row는
+                // 카드 밖으로 넘친다. 칩을 Flexible로 감싸 카드 폭 안에서
+                // 줄어들고(말줄임) 넘치지 않게 한다.
                 Row(
                   children: [
                     if (category.trim().isNotEmpty)
-                      HapHapStatusChip(
-                        text: category,
-                        type: StatusChipType.category,
+                      Flexible(
+                        child: HapHapStatusChip(
+                          text: category,
+                          type: StatusChipType.category,
+                        ),
                       ),
                     const SizedBox(width: 4),
                     if (stage.trim().isNotEmpty || dDay.trim().isNotEmpty)
-                      HapHapDeadlineChip(stage: stage, dDay: dDay),
+                      Flexible(
+                        flex: 3,
+                        child: HapHapDeadlineChip(stage: stage, dDay: dDay),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 2),
