@@ -52,8 +52,12 @@ class HomeState {
 
 /// Android `HomeViewModel.kt`에 대응.
 class HomeNotifier extends AutoDisposeNotifier<HomeState> {
+  bool _disposed = false;
+  bool _refreshing = false;
+
   @override
   HomeState build() {
+    ref.onDispose(() => _disposed = true);
     Future.microtask(_fetchAll);
     return const HomeState();
   }
@@ -65,6 +69,7 @@ class HomeNotifier extends AutoDisposeNotifier<HomeState> {
 
   Future<void> _fetchBannerList() async {
     final result = await ref.read(homeRepositoryProvider).getBannerList();
+    if (_disposed) return;
     switch (result) {
       case Ok(:final value):
         state = state.copyWith(bannerList: value);
@@ -75,6 +80,7 @@ class HomeNotifier extends AutoDisposeNotifier<HomeState> {
 
   Future<void> _fetchMyApplications() async {
     final result = await ref.read(homeRepositoryProvider).getMyApplications();
+    if (_disposed) return;
     switch (result) {
       case Ok(:final value):
         state = state.copyWith(myApplicationCardList: value);
@@ -85,6 +91,7 @@ class HomeNotifier extends AutoDisposeNotifier<HomeState> {
 
   Future<void> _fetchRecentViews() async {
     final result = await ref.read(homeRepositoryProvider).getRecentViews();
+    if (_disposed) return;
     switch (result) {
       case Ok(:final value):
         state = state.copyWith(recentJobCardList: value);
@@ -98,6 +105,7 @@ class HomeNotifier extends AutoDisposeNotifier<HomeState> {
     final result = await ref
         .read(homeRepositoryProvider)
         .getPopularPostings(categoryParam);
+    if (_disposed) return;
     switch (result) {
       case Ok(:final value):
         // 응답 도중 칩이 바뀌었으면 이전 요청 결과는 버린다.
@@ -120,8 +128,14 @@ class HomeNotifier extends AutoDisposeNotifier<HomeState> {
   }
 
   /// Android는 `ON_RESUME`마다 호출한다 — 화면 복귀/앱 복귀 시 갱신.
-  void refreshUserSections() {
-    _fetchMyApplications();
-    _fetchRecentViews();
+  Future<void> refreshUserSections() async {
+    if (_disposed || _refreshing) return;
+    _refreshing = true;
+    try {
+      // 기존 목록은 유지한 채 백그라운드에서 두 영역을 갱신한다.
+      await Future.wait([_fetchMyApplications(), _fetchRecentViews()]);
+    } finally {
+      _refreshing = false;
+    }
   }
 }
