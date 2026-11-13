@@ -15,7 +15,8 @@ import 'widgets/search_default_section.dart';
 import 'widgets/search_result_section.dart';
 import 'widgets/searching_section.dart';
 
-const _searchDebounce = Duration(milliseconds: 300);
+// Android `0da3de0c` — 300ms -> 200ms.
+const _searchDebounce = Duration(milliseconds: 200);
 
 /// 검색 (Android `SearchScreen.kt`에 대응).
 class SearchPage extends ConsumerStatefulWidget {
@@ -27,6 +28,7 @@ class SearchPage extends ConsumerStatefulWidget {
 
 class _SearchPageState extends ConsumerState<SearchPage> {
   final _controller = TextEditingController();
+  final _focusNode = FocusNode();
   Timer? _debounce;
 
   /// Android `distinctUntilChanged()`에 대응 — 커서 이동처럼 글자가 그대로인
@@ -37,11 +39,25 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   void initState() {
     super.initState();
     _controller.addListener(_onTextChanged);
+    // Android `115125de` — 검색 화면에 들어오면 바로 입력할 수 있게 포커스를 준다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
+    });
   }
 
   void _onTextChanged() {
     _debounce?.cancel();
     final text = _controller.text;
+    // 최신 입력은 디바운스 없이 바로 알린다 — 지운 직후 도착한 이전
+    // 자동완성 응답이 화면에 다시 뜨지 않게 하고, 빈 값이면 즉시 비운다.
+    ref.read(searchProvider.notifier).onRawInputChanged(text);
+    if (text.trim().isEmpty) {
+      if (text != _lastQueriedText) {
+        _lastQueriedText = text;
+        ref.read(searchProvider.notifier).onQueryChanged(text);
+      }
+      return;
+    }
     _debounce = Timer(_searchDebounce, () {
       if (text == _lastQueriedText) return;
       _lastQueriedText = text;
@@ -76,6 +92,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   void dispose() {
     _debounce?.cancel();
     _controller.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
@@ -108,6 +125,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     Expanded(
                       child: HapHapSearchTextField(
                         controller: _controller,
+                        focusNode: _focusNode,
                         placeholder: '공고명을 검색해보세요!',
                         onSearch: _onSearch,
                       ),

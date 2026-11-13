@@ -21,7 +21,7 @@ extension HomeRecentDtoMapper on HomeRecentDto {
     title: title,
     category: category ?? '',
     nextStage: nextStage ?? '',
-    dDayLabel: dDayLabel ?? '',
+    dDayLabel: dDayLabel ?? '마감',
   );
 }
 
@@ -33,7 +33,7 @@ extension HomePopularDtoMapper on HomePopularDto {
     title: title,
     category: category ?? '',
     nextStage: nextStage ?? '',
-    dDayLabel: dDayLabel ?? '',
+    dDayLabel: dDayLabel ?? '마감',
   );
 }
 
@@ -45,6 +45,6 @@ extension HomeMyApplicationDtoMapper on HomeMyApplicationDto {
     title: title,
     category: category ?? '',
     currentStageStatus: currentStageStatus,
-    dDayLabel: dDayLabel ?? '',
+    dDayLabel: dDayLabel ?? '마감',
   );
 }

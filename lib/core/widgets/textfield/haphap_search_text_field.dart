@@ -43,16 +43,29 @@ class HapHapSearchTextField extends StatelessWidget {
         placeholderColor: AppColors.gray400,
         placeholderStyle: AppTextStyles.captionMedium12,
         textInputAction: TextInputAction.search,
+        cursorColor: AppColors.gray500,
         onSubmitted: (_) => _handleSearch(context),
-        suffix: NoRippleClickable(
-          onTap: () => _handleSearch(context),
-          child: SvgPicture.asset(
-            'assets/icons/common/icn_search.svg',
-            colorFilter: const ColorFilter.mode(
-              AppColors.gray500,
-              BlendMode.srcIn,
-            ),
-          ),
+        // Android `HapHapSearchTextField` — 입력한 글자가 있으면 돋보기 대신
+        // X 버튼을 보여주고, 누르면 입력을 지운다.
+        suffix: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller,
+          builder: (context, value, _) {
+            final hasText = value.text.isNotEmpty;
+            return NoRippleClickable(
+              onTap: hasText ? controller.clear : () => _handleSearch(context),
+              child: SvgPicture.asset(
+                hasText
+                    ? 'assets/icons/common/icn_delete_32.svg'
+                    : 'assets/icons/common/icn_search.svg',
+                width: 32,
+                height: 32,
+                colorFilter: const ColorFilter.mode(
+                  AppColors.gray500,
+                  BlendMode.srcIn,
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

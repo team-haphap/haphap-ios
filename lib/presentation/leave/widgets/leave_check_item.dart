@@ -8,7 +8,8 @@ import '../../../core/extensions/no_ripple_clickable.dart';
 import '../../../core/extensions/string_ext.dart';
 import '../../../core/widgets/textfield/haphap_basic_text_field.dart';
 
-const _etcReasonMaxLength = 150;
+/// 탈퇴 [기타] 사유 최대 글자 수(앞 공백 제외).
+const etcReasonMaxLength = 150;
 
 /// Android `LeaveCheckItem.kt`에 대응. [isEtc]이고 선택된 상태면 사유 입력란을
 /// 함께 보여준다.
@@ -61,27 +62,32 @@ class LeaveCheckItem extends StatelessWidget {
           if (isEtc && checked) ...[
             const SizedBox(height: 12),
             Container(
-              constraints: const BoxConstraints(minHeight: 103),
+              // Android `heightIn(min = 103.dp, max = 159.dp)` — 공백/줄바꿈을
+              // 계속 입력해도 입력란이 끝없이 늘어나지 않고 안에서 스크롤된다.
+              constraints: const BoxConstraints(minHeight: 103, maxHeight: 159),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
               decoration: BoxDecoration(
                 color: AppColors.gray100,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  HapHapBasicTextField(
-                    controller: etcReasonController,
-                    focusNode: etcReasonFocusNode,
-                    textColor: AppColors.gray500,
-                    textStyle: AppTextStyles.captionRegular11,
-                    placeholder: '최대 150자까지 입력이 가능해요.',
-                    placeholderColor: AppColors.gray300,
-                    placeholderStyle: AppTextStyles.captionRegular11,
-                    maxLines: null,
-                    keyboardType: TextInputType.multiline,
-                    inputFormatters: const [_EtcReasonLengthFormatter()],
+                  Flexible(
+                    child: HapHapBasicTextField(
+                      controller: etcReasonController,
+                      focusNode: etcReasonFocusNode,
+                      textColor: AppColors.gray500,
+                      textStyle: AppTextStyles.captionRegular11,
+                      placeholder: '최대 150자까지 입력이 가능해요.',
+                      placeholderColor: AppColors.gray300,
+                      placeholderStyle: AppTextStyles.captionRegular11,
+                      maxLines: null,
+                      keyboardType: TextInputType.multiline,
+                      inputFormatters: const [_EtcReasonLengthFormatter()],
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Align(
@@ -89,7 +95,7 @@ class LeaveCheckItem extends StatelessWidget {
                     child: ValueListenableBuilder<TextEditingValue>(
                       valueListenable: etcReasonController,
                       builder: (context, value, _) => Text(
-                        '${value.text.trimLeft().graphemeLength}/$_etcReasonMaxLength',
+                        '${value.text.trimLeft().graphemeLength.clamp(0, etcReasonMaxLength)}/$etcReasonMaxLength',
                         style: AppTextStyles.captionRegular11.copyWith(
                           color: AppColors.gray400,
                         ),
@@ -106,21 +112,38 @@ class LeaveCheckItem extends StatelessWidget {
   }
 }
 
-/// 기타 사유를 [_etcReasonMaxLength]자(앞 공백 제외, 글자 단위)로 제한한다.
+/// 기타 사유를 [etcReasonMaxLength]자(앞 공백 제외, 글자 단위)로 제한한다.
 ///
-/// 한도를 넘는 입력을 통째로 막지 않고 남은 칸만큼만 넣는다. 그래서 긴
-/// 텍스트를 붙여넣으면 150자까지 들어가고 나머지는 잘린다(QA SET003-1-1).
+/// 한도를 넘는 입력을 통째로 막지 않고 끼워 넣은 부분을 남은 칸만큼만 넣는다.
+/// 그래서 긴 텍스트를 붙여넣으면 150자까지 들어가고 나머지는 잘린다
+/// (QA SET003-1-1). iOS 한글은 자모를 조합하는 동안(composing) 값이 계속
+/// 바뀌고 그 사이에 되돌리면 조합이 깨지므로, 조합 중에는 그대로 두고 조합이
+/// 끝난 뒤 잘라낸다(`MaxLengthEnforcement.truncateAfterCompositionEnds`와 같은 방식).
 class _EtcReasonLengthFormatter extends TextInputFormatter {
   const _EtcReasonLengthFormatter();
 
   int _countOf(String text) => text.trimLeft().graphemeLength;
+
+  TextEditingValue _truncateEnd(String text) {
+    final body = text.trimLeft();
+    final leading = text.substring(0, text.length - body.length);
+    final truncated =
+        leading + body.characters.take(etcReasonMaxLength).toString();
+    return TextEditingValue(
+      text: truncated,
+      selection: TextSelection.collapsed(offset: truncated.length),
+    );
+  }
 
   @override
   TextEditingValue formatEditUpdate(
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    if (_countOf(newValue.text) <= _etcReasonMaxLength) return newValue;
+    if (_countOf(newValue.text) <= etcReasonMaxLength) return newValue;
+    if (newValue.composing.isValid && !newValue.composing.isCollapsed) {
+      return newValue;
+    }
 
     final oldText = oldValue.text;
     final newText = newValue.text;
@@ -134,19 +157,21 @@ class _EtcReasonLengthFormatter extends TextInputFormatter {
     final after = oldText.substring(selection.end);
     if (!newText.startsWith(before) ||
         !newText.endsWith(after) ||
-        newText.length < before.length + after.length) {
-      return oldValue;
+        newText.length < before.length + after.length ||
+        _countOf(before + after) > etcReasonMaxLength) {
+      // 어디에 끼워 넣었는지 모르면(조합이 끝나며 한꺼번에 바뀐 경우 등)
+      // 앞에서부터 한도까지만 남긴다.
+      return _truncateEnd(newText);
     }
     final inserted = newText.substring(
       before.length,
       newText.length - after.length,
     );
 
-    final room = _etcReasonMaxLength - _countOf(before + after);
-    if (room <= 0) return oldValue;
+    final room = etcReasonMaxLength - _countOf(before + after);
     final kept = inserted.characters.take(room).toString();
     final text = before + kept + after;
-    if (_countOf(text) > _etcReasonMaxLength) return oldValue;
+    if (_countOf(text) > etcReasonMaxLength) return _truncateEnd(newText);
 
     return TextEditingValue(
       text: text,

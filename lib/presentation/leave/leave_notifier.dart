@@ -1,10 +1,15 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/util/kakao_sdk_logout.dart';
 import '../../core/util/result.dart';
 import '../../core/widgets/toast/haphap_toast_trigger.dart';
 import '../../core/widgets/toast/haphap_toast_visuals.dart';
 import '../mypage/mypage_riverpod.dart';
 import 'type/leave_reason_type.dart';
+import 'widgets/leave_check_item.dart' show etcReasonMaxLength;
 
 /// Android `LeaveContract.State`에 대응.
 ///
@@ -78,11 +83,12 @@ class LeaveNotifier extends AutoDisposeNotifier<LeaveState> {
         .read(myPageRepositoryProvider)
         .deleteMember(
           reason.serverValue,
-          reason == LeaveReasonType.etc ? etcReasonText.trim() : null,
+          reason == LeaveReasonType.etc ? _limitEtcReason(etcReasonText) : null,
         );
 
     switch (result) {
       case Ok():
+        unawaited(logoutKakaoSdk());
         state = state.copyWith(isLeaveCompleted: true);
       case Err():
         state = state.copyWith(isLoading: false);
@@ -95,6 +101,11 @@ class LeaveNotifier extends AutoDisposeNotifier<LeaveState> {
     }
   }
 }
+
+/// 한글 조합 중(입력란 formatter가 잠시 150자 초과를 허용하는 순간)에 탈퇴하기를
+/// 눌러도 서버에는 150자까지만 보낸다.
+String _limitEtcReason(String text) =>
+    text.trim().characters.take(etcReasonMaxLength).toString();
 
 final leaveProvider = AutoDisposeNotifierProvider<LeaveNotifier, LeaveState>(
   LeaveNotifier.new,

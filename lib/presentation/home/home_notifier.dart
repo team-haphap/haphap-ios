@@ -31,6 +31,7 @@ class HomeState {
   final List<RecentJobCardModel> recentJobCardList;
   final List<PopularJobCardModel> popularJobCardList;
 
+
   /// Android `CategoryChipState.queryCategoryList`에 대응 — "전체"면 null.
   List<String>? get queryCategoryList => selectedCategories.isEmpty
       ? null
@@ -132,16 +133,26 @@ class HomeNotifier extends Notifier<HomeState> {
           );
         }
       case Err(:final error):
+        // Android `HomeErrorComponent` — 네트워크가 안 될 때 빈 목록 대신
+        // "네트워크 연결을 확인해주세요" 상태를 보여준다.
         state = state.copyWith(popularLoading: false, popularError: true);
         debugPrint('인기 공고 조회 실패: $error');
     }
   }
 
   /// 탭 재진입 시 필터는 초기화하되 사용자 목록 캐시는 유지한다.
+  ///
+  /// 홈은 세션 동안 캐시되므로, 인기 공고가 실패 상태로 남아 있으면 재진입 때
+  /// 다시 불러온다. 재시도 버튼이 없어서 이게 없으면 칩을 바꾸기 전까지 오류
+  /// 화면이 계속 남는다.
   void resetCategoriesOnEntry() {
-    if (_disposed || state.selectedCategories.isEmpty) return;
-    state = state.copyWith(selectedCategories: const {});
-    _fetchPopularPostings();
+    if (_disposed) return;
+    if (state.selectedCategories.isNotEmpty) {
+      state = state.copyWith(selectedCategories: const {});
+      _fetchPopularPostings();
+    } else if (state.popularError) {
+      _fetchPopularPostings();
+    }
   }
 
   void updateSelectedChips(String label) {

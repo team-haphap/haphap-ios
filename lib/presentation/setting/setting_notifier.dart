@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/util/kakao_sdk_logout.dart';
 import '../../core/util/result.dart';
 import '../../core/widgets/toast/haphap_toast_trigger.dart';
 import '../../core/widgets/toast/haphap_toast_visuals.dart';
@@ -61,6 +64,7 @@ class SettingNotifier extends AutoDisposeNotifier<SettingState> {
     final result = await ref.read(myPageRepositoryProvider).postLogout();
     switch (result) {
       case Ok():
+        unawaited(logoutKakaoSdk());
         state = state.copyWith(
           settingUiState: SettingUiState.success,
           isLoggedOut: true,

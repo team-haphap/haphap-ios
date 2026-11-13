@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/type/card_type.dart';
-import '../../../core/type/button_type.dart';
-import '../../../core/constants/app_text_styles.dart';
-import '../../../core/widgets/button/haphap_basic_button.dart';
 import '../../../core/widgets/circular_progress_indicator/haphap_circular_progress_indicator.dart';
 import '../../../core/widgets/card/haphap_card.dart';
 import '../../../core/widgets/chip/haphap_category_chip_list.dart';
@@ -11,6 +8,7 @@ import '../../../data/model/home/popular_job_card_model.dart';
 import '../../../domain/entity/home/job_category.dart';
 import 'home_card_title.dart';
 import 'home_empty.dart';
+import 'home_error.dart';
 
 const _maxPopularCardCount = 10;
 
@@ -20,7 +18,6 @@ class HomePopularJobSection extends StatefulWidget {
     super.key,
     required this.isLoading,
     required this.hasError,
-    required this.onRetry,
     required this.popularJobCardList,
     required this.selectedCategories,
     required this.onFilterClick,
@@ -29,8 +26,8 @@ class HomePopularJobSection extends StatefulWidget {
 
   final bool isLoading;
   final bool hasError;
-  final VoidCallback onRetry;
   final List<PopularJobCardModel> popularJobCardList;
+
 
   /// 비어있으면 "전체" 선택을 의미한다.
   final Set<JobCategory> selectedCategories;
@@ -80,18 +77,9 @@ class _HomePopularJobSectionState extends State<HomePopularJobSection> {
             onFilterClick: widget.onFilterClick,
           ),
           const SizedBox(height: 14),
-          if (widget.hasError) ...[
-            const HomeEmpty(text: '공고를 불러오지 못했어요'),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: HapHapBasicButton(
-                text: '다시 시도',
-                textStyle: AppTextStyles.captionSemiBold12,
-                colorType: const HapHapButtonTypePrimary(),
-                onClick: widget.onRetry,
-              ),
-            ),
-          ] else if (widget.isLoading)
+          if (widget.hasError)
+            const HomeError(text: '네트워크 연결을 확인해주세요')
+          else if (widget.isLoading)
             const Padding(
               padding: EdgeInsets.all(24),
               child: HapHapCircularProgressIndicator(),
@@ -100,7 +88,7 @@ class _HomePopularJobSectionState extends State<HomePopularJobSection> {
             HomeEmpty(
               text: widget.selectedCategories.isEmpty
                   ? '최근 결과가 올라온 공고가 없습니다'
-                  : '선택한 카테고리의 공고가 없습니다',
+                  : '카테고리에 해당하는 공고가 없어요',
             )
           else
             // Android `LazyRow(Modifier.fillMaxWidth())`처럼 전체 폭을 차지해야 카드가

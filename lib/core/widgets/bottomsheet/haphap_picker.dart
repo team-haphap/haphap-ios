@@ -7,6 +7,9 @@ import '../../constants/app_text_styles.dart';
 /// [HapHapBottomSheet]가 가운데 강조 배경 높이를 맞출 때도 쓴다.
 const double kPickerItemExtent = 18 * 1.4 + 24;
 
+/// 휠 너비 여유분 — 글자가 잘리지 않도록 측정값에 더한다.
+const double _itemWidthSlack = 8;
+
 /// [HapHapPicker]를 외부에서 프로그래밍적으로 스크롤시키기 위한 핸들.
 ///
 /// Android판 `PickerState`와 달리 선택값은 `onSelectedItemChanged` 콜백으로
@@ -135,8 +138,10 @@ class _HapHapPickerState extends State<HapHapPicker> {
         )
         .reduce((a, b) => a > b ? a : b);
 
+    // 측정 폭과 실제 렌더링 폭이 소수점 단위로 어긋나면 가장 긴 아이템
+    // (예: "10월", "2030년", "08시")이 "10..."처럼 잘린다. 여유 폭을 둔다.
     return SizedBox(
-      width: maxItemWidth.ceilToDouble(),
+      width: maxItemWidth.ceilToDouble() + _itemWidthSlack,
       height: widget.itemExtent * widget.visibleItemsCount,
       child: ListWheelScrollView.useDelegate(
         controller: _scrollController,
@@ -168,7 +173,8 @@ class _HapHapPickerState extends State<HapHapPicker> {
       child: Text(
         widget.items[index],
         maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+        softWrap: false,
+        overflow: TextOverflow.visible,
         style: AppTextStyles.bodySemiBold18.copyWith(color: color),
       ),
     );

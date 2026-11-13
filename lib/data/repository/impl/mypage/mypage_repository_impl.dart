@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import '../../../../core/util/result.dart';
 import '../../../../core/util/run_catching.dart';
@@ -13,6 +16,7 @@ import '../../api/mypage/mypage_repository.dart';
 
 const _httpUnauthorized = 401;
 const _httpNotFound = 404;
+const _reachabilityTimeout = Duration(seconds: 5);
 
 class MyPageRepositoryImpl implements MyPageRepository {
   const MyPageRepositoryImpl(
@@ -69,10 +73,27 @@ class MyPageRepositoryImpl implements MyPageRepository {
           }
         } else {
           debugPrint('Installation id is null. Skip remote logout');
+          // 서버 요청을 건너뛰면 네트워크가 끊겨 있어도 로그아웃이 "성공"해
+          // 버린다(정책 1-5: 네트워크 불가 시 로그인 상태 유지). 서버에 닿을 수
+          // 있는지만 확인하고, 안 되면 실패로 돌려 토스트를 띄운다.
+          await _ensureServerReachable();
         }
       }
 
       await _localTokenDataSource.clearTokens();
     });
+  }
+
+  /// DNS 조회는 OS 캐시로 오프라인에서도 성공할 수 있어서, 실제로 서버에
+  /// 소켓을 열어 본다. 연결이 안 되면 [SocketException]이 그대로 올라간다.
+  Future<void> _ensureServerReachable() async {
+    final uri = Uri.tryParse(dotenv.env['API_BASE_URL'] ?? '');
+    if (uri == null || uri.host.isEmpty) return;
+    final socket = await Socket.connect(
+      uri.host,
+      uri.port,
+      timeout: _reachabilityTimeout,
+    );
+    socket.destroy();
   }
 }

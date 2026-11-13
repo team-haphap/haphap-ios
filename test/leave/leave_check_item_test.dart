@@ -52,6 +52,32 @@ void main() {
     expect(controller.text, '가' * 150);
   });
 
+  testWidgets('한글 조합 중에는 자르지 않고 조합이 끝나면 150자로 자른다', (tester) async {
+    await pumpEtcItem(tester);
+    await tester.enterText(find.byType(TextField), '가' * 150);
+
+    final composingText = '${'가' * 150}ㄴ';
+    tester.testTextInput.updateEditingValue(
+      TextEditingValue(
+        text: composingText,
+        selection: TextSelection.collapsed(offset: composingText.length),
+        composing: TextRange(start: 150, end: composingText.length),
+      ),
+    );
+    await tester.pump();
+    expect(controller.text, composingText);
+
+    final committed = '${'가' * 150}나';
+    tester.testTextInput.updateEditingValue(
+      TextEditingValue(
+        text: committed,
+        selection: TextSelection.collapsed(offset: committed.length),
+      ),
+    );
+    await tester.pump();
+    expect(controller.text, '가' * 150);
+  });
+
   testWidgets('이모지도 한 글자로 센다', (tester) async {
     await pumpEtcItem(tester);
 

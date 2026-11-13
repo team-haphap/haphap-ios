@@ -151,4 +151,25 @@ void main() {
     expect(container.read(homeProvider).popularLoading, isTrue);
   });
 
+  test('re-entry refetches popular postings left in error state', () async {
+    repository.popular[0].complete(Err(Exception('offline')));
+    await flush();
+    expect(container.read(homeProvider).popularError, isTrue);
+
+    notifier.resetCategoriesOnEntry();
+    expect(repository.popular, hasLength(2));
+    repository.popular[1].complete(const Ok([]));
+    await flush();
+
+    expect(container.read(homeProvider).popularError, isFalse);
+  });
+
+  test('re-entry does not refetch healthy popular postings', () async {
+    repository.popular[0].complete(const Ok([]));
+    await flush();
+
+    notifier.resetCategoriesOnEntry();
+
+    expect(repository.popular, hasLength(1));
+  });
 }

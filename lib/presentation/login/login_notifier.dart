@@ -8,6 +8,7 @@ import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../core/fcm/fcm_riverpod.dart';
+import '../../core/util/kakao_sdk_logout.dart';
 import '../../core/util/result.dart';
 import '../../core/widgets/toast/haphap_toast_trigger.dart';
 import '../../core/widgets/toast/haphap_toast_visuals.dart';
@@ -125,6 +126,10 @@ class LoginNotifier extends Notifier<LoginState> {
     bool isReleased() => _kakaoTalkWatcher.isReleased(attempt);
 
     try {
+      // 직전 로그아웃의 카카오 SDK 정리가 끝나기 전에 로그인하면 새 토큰이
+      // 지워지므로, 끝날 때까지 기다린 뒤 시작한다.
+      await awaitPendingKakaoLogout();
+      if (isStale()) return;
       await _ensureNetworkAvailable();
       if (isStale()) return;
       final kakaoToken = await _issueKakaoAccessToken(attempt);
@@ -249,6 +254,8 @@ class LoginNotifier extends Notifier<LoginState> {
 
   void _onLoginFailure([String message = _loginFailureMessage]) {
     state = state.copyWith(loginUiState: const LoginUiStateFailure());
+    // 로딩 중에도 `LoginPage`가 버튼 영역(ToastBottomInset)을 남겨 두므로
+    // 바로 띄워도 토스트가 버튼 위로 올라간다(QA SIGN003).
     showHapHapToast(HapHapToastVisuals(message: message, isAlarm: false));
   }
 
