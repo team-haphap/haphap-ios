@@ -25,8 +25,13 @@ class MyPagePage extends ConsumerWidget {
         children: [
           MyPageTopBar(
             // Android `NavigateToHome`(백스택 비우고 홈으로) — 여기선 탭 전환.
-            onBackClick: () =>
-                ref.read(navigationProvider.notifier).setTab(AppNavTab.home),
+            onBackClick: () {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              } else {
+                ref.read(navigationProvider.notifier).setTab(AppNavTab.home);
+              }
+            },
             onSettingClick: () => Navigator.of(
               context,
             ).push(MaterialPageRoute(builder: (_) => const SettingPage())),

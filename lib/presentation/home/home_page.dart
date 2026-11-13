@@ -6,6 +6,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/widgets/haphap_nav_bar.dart';
 import '../../core/widgets/searchbar/haphap_search_bar.dart';
 import '../jobdetail/job_detail_page.dart';
+import '../mypage/mypage_page.dart';
 import '../navigation/navigation_riverpod.dart';
 import '../search/search_page.dart';
 import 'home_riverpod.dart';
@@ -92,7 +93,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           HomeTopBar(
             point: 100, // TODO: 추후 마이페이지 개발 후 연결
             onPointClick: () {},
-            onProfileClick: () {},
+            onProfileClick: () => _push(const SafeArea(child: MyPagePage())),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
