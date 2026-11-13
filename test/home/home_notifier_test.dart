@@ -1,0 +1,134 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:haphap_ios/core/util/result.dart';
+import 'package:haphap_ios/data/model/home/home_banner_model.dart';
+import 'package:haphap_ios/data/model/home/my_application_card_model.dart';
+import 'package:haphap_ios/data/model/home/popular_job_card_model.dart';
+import 'package:haphap_ios/data/model/home/recent_job_card_model.dart';
+import 'package:haphap_ios/data/repository/api/home/home_repository.dart';
+import 'package:haphap_ios/presentation/home/home_notifier.dart';
+import 'package:haphap_ios/presentation/home/home_riverpod.dart';
+
+class FakeHomeRepository implements HomeRepository {
+  final popular = <Completer<Result<List<PopularJobCardModel>>>>[];
+  final applications = <Completer<Result<List<MyApplicationCardModel>>>>[];
+
+  @override
+  Future<Result<List<HomeBannerModel>>> getBannerList() async => const Ok([]);
+
+  @override
+  Future<Result<List<RecentJobCardModel>>> getRecentViews() async =>
+      const Ok([]);
+
+  @override
+  Future<Result<List<PopularJobCardModel>>> getPopularPostings(
+    List<String>? category,
+  ) {
+    final request = Completer<Result<List<PopularJobCardModel>>>();
+    popular.add(request);
+    return request.future;
+  }
+
+  @override
+  Future<Result<List<MyApplicationCardModel>>> getMyApplications() {
+    final request = Completer<Result<List<MyApplicationCardModel>>>();
+    applications.add(request);
+    return request.future;
+  }
+}
+
+const card = MyApplicationCardModel(
+  id: 1,
+  logoImageUrl: '',
+  companyName: '회사',
+  title: '지원 공고',
+  category: '기획',
+  currentStageStatus: null,
+  dDayLabel: '',
+);
+
+Future<void> flush() => Future<void>.delayed(Duration.zero);
+
+void main() {
+  late FakeHomeRepository repository;
+  late ProviderContainer container;
+  late HomeNotifier notifier;
+
+  setUp(() async {
+    repository = FakeHomeRepository();
+    container = ProviderContainer(
+      overrides: [homeRepositoryProvider.overrideWithValue(repository)],
+    );
+    container.listen(homeProvider, (_, _) {});
+    notifier = container.read(homeProvider.notifier);
+    await flush();
+  });
+
+  tearDown(() => container.dispose());
+
+  test(
+    'slow previous filter failure cannot overwrite latest empty success',
+    () async {
+      notifier.updateSelectedChips('기획');
+      repository.popular[1].complete(const Ok([]));
+      await flush();
+      repository.popular[0].complete(Err(Exception('old request offline')));
+      await flush();
+      final state = container.read(homeProvider);
+      expect(state.popularError, isFalse);
+      expect(state.popularLoading, isFalse);
+      expect(state.popularJobCardList, isEmpty);
+    },
+  );
+
+  test('network failure can be retried successfully', () async {
+    repository.popular[0].complete(Err(Exception('offline')));
+    await flush();
+    expect(container.read(homeProvider).popularError, isTrue);
+    final retry = notifier.retryPopularPostings();
+    expect(container.read(homeProvider).popularLoading, isTrue);
+    expect(container.read(homeProvider).popularError, isFalse);
+    repository.popular[1].complete(const Ok([]));
+    await retry;
+    expect(container.read(homeProvider).popularLoading, isFalse);
+    expect(container.read(homeProvider).popularError, isFalse);
+  });
+
+  test(
+    'refresh retains cached applications, deduplicates and accepts empty response',
+    () async {
+      final initial = notifier.refreshUserSections();
+      repository.applications[0].complete(const Ok([card]));
+      await initial;
+      final refresh = notifier.refreshUserSections();
+      await notifier.refreshUserSections();
+      expect(repository.applications, hasLength(2));
+      expect(container.read(homeProvider).myApplicationCardList, [card]);
+      repository.applications[1].complete(const Ok([]));
+      await refresh;
+      expect(container.read(homeProvider).myApplicationCardList, isEmpty);
+    },
+  );
+
+  test('failed refresh retains last successful user data', () async {
+    final initial = notifier.refreshUserSections();
+    repository.applications[0].complete(const Ok([card]));
+    await initial;
+    final refresh = notifier.refreshUserSections();
+    repository.applications[1].complete(Err(Exception('offline')));
+    await refresh;
+    expect(container.read(homeProvider).myApplicationCardList, [card]);
+  });
+
+  test('pending responses after provider disposal are ignored', () async {
+    final refresh = notifier.refreshUserSections();
+    container.invalidate(homeProvider);
+    repository.popular[0].complete(const Ok([]));
+    repository.applications[0].complete(const Ok([card]));
+    await refresh;
+    await flush();
+    expect(container.read(homeProvider).myApplicationCardList, isEmpty);
+  });
+}
