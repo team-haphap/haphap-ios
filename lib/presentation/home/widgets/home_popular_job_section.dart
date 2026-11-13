@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/type/card_type.dart';
+import '../../../core/type/button_type.dart';
+import '../../../core/constants/app_text_styles.dart';
+import '../../../core/widgets/button/haphap_basic_button.dart';
+import '../../../core/widgets/circular_progress_indicator/haphap_circular_progress_indicator.dart';
 import '../../../core/widgets/card/haphap_card.dart';
 import '../../../core/widgets/chip/haphap_category_chip_list.dart';
 import '../../../data/model/home/popular_job_card_model.dart';
@@ -78,11 +82,19 @@ class _HomePopularJobSectionState extends State<HomePopularJobSection> {
           const SizedBox(height: 14),
           if (widget.hasError) ...[
             const HomeEmpty(text: '공고를 불러오지 못했어요'),
-            TextButton(onPressed: widget.onRetry, child: const Text('다시 시도')),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: HapHapBasicButton(
+                text: '다시 시도',
+                textStyle: AppTextStyles.captionSemiBold12,
+                colorType: const HapHapButtonTypePrimary(),
+                onClick: widget.onRetry,
+              ),
+            ),
           ] else if (widget.isLoading)
             const Padding(
               padding: EdgeInsets.all(24),
-              child: CircularProgressIndicator(),
+              child: HapHapCircularProgressIndicator(),
             )
           else if (visible.isEmpty)
             HomeEmpty(

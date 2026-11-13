@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haphap_ios/core/widgets/button/haphap_basic_button.dart';
+import 'package:haphap_ios/core/widgets/circular_progress_indicator/haphap_circular_progress_indicator.dart';
 import 'package:haphap_ios/domain/entity/home/job_category.dart';
 import 'package:haphap_ios/presentation/home/widgets/home_my_application_section.dart';
 import 'package:haphap_ios/presentation/home/widgets/home_popular_job_section.dart';
@@ -42,7 +44,7 @@ void main() {
 
   testWidgets('loading does not flash an empty result', (tester) async {
     await tester.pumpWidget(popular(loading: true));
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(HapHapCircularProgressIndicator), findsOneWidget);
     expect(find.text('인기 공고가 없습니다'), findsNothing);
   });
 
@@ -53,6 +55,7 @@ void main() {
     await tester.pumpWidget(popular(error: true, retry: () => retried = true));
     expect(find.text('공고를 불러오지 못했어요'), findsOneWidget);
     expect(find.text('인기 공고가 없습니다'), findsNothing);
+    expect(find.byType(HapHapBasicButton), findsOneWidget);
     await tester.tap(find.text('다시 시도'));
     expect(retried, isTrue);
   });
