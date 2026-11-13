@@ -1,6 +1,4 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 
 import '../../core/util/result.dart';
 import '../../core/widgets/toast/haphap_toast_trigger.dart';
@@ -85,7 +83,6 @@ class LeaveNotifier extends AutoDisposeNotifier<LeaveState> {
 
     switch (result) {
       case Ok():
-        await _unlinkKakao();
         state = state.copyWith(isLeaveCompleted: true);
       case Err():
         state = state.copyWith(isLoading: false);
@@ -96,20 +93,6 @@ class LeaveNotifier extends AutoDisposeNotifier<LeaveState> {
           ),
         );
     }
-  }
-}
-
-/// 탈퇴한 카카오 사용자의 앱 연결을 끊는다.
-///
-/// 연결이 남아 있으면 같은 계정으로 다시 가입할 때 카카오 동의 화면이
-/// 뜨지 않고 바로 진행돼, 신규 가입인데 약관 동의를 건너뛴 것처럼 보인다
-/// (QA SIGN002). 애플 사용자거나 서버가 이미 끊었으면 실패하는데, 탈퇴
-/// 자체는 끝났으므로 무시한다.
-Future<void> _unlinkKakao() async {
-  try {
-    await UserApi.instance.unlink();
-  } catch (e) {
-    debugPrint('카카오 연결 끊기 생략: $e');
   }
 }
 
