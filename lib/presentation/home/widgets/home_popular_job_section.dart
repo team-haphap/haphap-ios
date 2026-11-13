@@ -14,12 +14,18 @@ const _maxPopularCardCount = 10;
 class HomePopularJobSection extends StatefulWidget {
   const HomePopularJobSection({
     super.key,
+    required this.isLoading,
+    required this.hasError,
+    required this.onRetry,
     required this.popularJobCardList,
     required this.selectedCategories,
     required this.onFilterClick,
     required this.onPopularCardClick,
   });
 
+  final bool isLoading;
+  final bool hasError;
+  final VoidCallback onRetry;
   final List<PopularJobCardModel> popularJobCardList;
 
   /// 비어있으면 "전체" 선택을 의미한다.
@@ -70,7 +76,15 @@ class _HomePopularJobSectionState extends State<HomePopularJobSection> {
             onFilterClick: widget.onFilterClick,
           ),
           const SizedBox(height: 14),
-          if (visible.isEmpty)
+          if (widget.hasError) ...[
+            const HomeEmpty(text: '공고를 불러오지 못했어요'),
+            TextButton(onPressed: widget.onRetry, child: const Text('다시 시도')),
+          ] else if (widget.isLoading)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(),
+            )
+          else if (visible.isEmpty)
             const HomeEmpty(text: '최근 결과가 올라온 공고가 없습니다')
           else
             // Android `LazyRow(Modifier.fillMaxWidth())`처럼 전체 폭을 차지해야 카드가

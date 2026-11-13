@@ -12,6 +12,8 @@ import 'home_riverpod.dart';
 /// Android `HomeContract.State`에 대응.
 class HomeState {
   const HomeState({
+    this.popularLoading = true,
+    this.popularError = false,
     this.bannerList = const [],
     this.selectedCategories = const {},
     this.myApplicationCardList = const [],
@@ -19,6 +21,8 @@ class HomeState {
     this.popularJobCardList = const [],
   });
 
+  final bool popularLoading;
+  final bool popularError;
   final List<HomeBannerModel> bannerList;
 
   /// 비어있으면 "전체" 선택을 의미한다.
@@ -33,6 +37,8 @@ class HomeState {
       : selectedCategories.map((c) => c.label).toList();
 
   HomeState copyWith({
+    bool? popularLoading,
+    bool? popularError,
     List<HomeBannerModel>? bannerList,
     Set<JobCategory>? selectedCategories,
     List<MyApplicationCardModel>? myApplicationCardList,
@@ -40,6 +46,8 @@ class HomeState {
     List<PopularJobCardModel>? popularJobCardList,
   }) {
     return HomeState(
+      popularLoading: popularLoading ?? this.popularLoading,
+      popularError: popularError ?? this.popularError,
       bannerList: bannerList ?? this.bannerList,
       selectedCategories: selectedCategories ?? this.selectedCategories,
       myApplicationCardList:
@@ -100,19 +108,30 @@ class HomeNotifier extends AutoDisposeNotifier<HomeState> {
     }
   }
 
+  int _popularRequest = 0;
+
+  Future<void> retryPopularPostings() => _fetchPopularPostings();
+
   Future<void> _fetchPopularPostings() async {
+    final request = ++_popularRequest;
+    state = state.copyWith(popularLoading: true, popularError: false);
     final categoryParam = state.queryCategoryList;
     final result = await ref
         .read(homeRepositoryProvider)
         .getPopularPostings(categoryParam);
-    if (_disposed) return;
+    if (_disposed || request != _popularRequest) return;
     switch (result) {
       case Ok(:final value):
         // 응답 도중 칩이 바뀌었으면 이전 요청 결과는 버린다.
         if (listEquals(state.queryCategoryList, categoryParam)) {
-          state = state.copyWith(popularJobCardList: value);
+          state = state.copyWith(
+            popularJobCardList: value,
+            popularLoading: false,
+            popularError: false,
+          );
         }
       case Err(:final error):
+        state = state.copyWith(popularLoading: false, popularError: true);
         debugPrint('인기 공고 조회 실패: $error');
     }
   }
