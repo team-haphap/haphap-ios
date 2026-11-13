@@ -18,6 +18,7 @@ class LeaveCheckItem extends StatelessWidget {
     required this.text,
     required this.onCheckedChange,
     required this.etcReasonController,
+    this.etcReasonFocusNode,
     this.checked = false,
     this.isEtc = false,
   });
@@ -25,6 +26,7 @@ class LeaveCheckItem extends StatelessWidget {
   final String text;
   final ValueChanged<bool> onCheckedChange;
   final TextEditingController etcReasonController;
+  final FocusNode? etcReasonFocusNode;
   final bool checked;
   final bool isEtc;
 
@@ -71,6 +73,7 @@ class LeaveCheckItem extends StatelessWidget {
                 children: [
                   HapHapBasicTextField(
                     controller: etcReasonController,
+                    focusNode: etcReasonFocusNode,
                     textColor: AppColors.gray500,
                     textStyle: AppTextStyles.captionRegular11,
                     placeholder: '최대 150자까지 입력이 가능해요.',
@@ -78,15 +81,7 @@ class LeaveCheckItem extends StatelessWidget {
                     placeholderStyle: AppTextStyles.captionRegular11,
                     maxLines: null,
                     keyboardType: TextInputType.multiline,
-                    inputFormatters: [
-                      TextInputFormatter.withFunction(
-                        (oldValue, newValue) =>
-                            newValue.text.trimLeft().graphemeLength >
-                                _etcReasonMaxLength
-                            ? oldValue
-                            : newValue,
-                      ),
-                    ],
+                    inputFormatters: const [_EtcReasonLengthFormatter()],
                   ),
                   const SizedBox(height: 4),
                   Align(
@@ -107,6 +102,55 @@ class LeaveCheckItem extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// 기타 사유를 [_etcReasonMaxLength]자(앞 공백 제외, 글자 단위)로 제한한다.
+///
+/// 한도를 넘는 입력을 통째로 막지 않고 남은 칸만큼만 넣는다. 그래서 긴
+/// 텍스트를 붙여넣으면 150자까지 들어가고 나머지는 잘린다(QA SET003-1-1).
+class _EtcReasonLengthFormatter extends TextInputFormatter {
+  const _EtcReasonLengthFormatter();
+
+  int _countOf(String text) => text.trimLeft().graphemeLength;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (_countOf(newValue.text) <= _etcReasonMaxLength) return newValue;
+
+    final oldText = oldValue.text;
+    final newText = newValue.text;
+    // 커서가 아직 없으면 끝에 이어 붙인 것으로 본다.
+    final selection = oldValue.selection.isValid
+        ? oldValue.selection
+        : TextSelection.collapsed(offset: oldText.length);
+
+    // 기존 선택 영역이 새 텍스트로 바뀐 것으로 보고 끼워 넣은 부분을 찾는다.
+    final before = oldText.substring(0, selection.start);
+    final after = oldText.substring(selection.end);
+    if (!newText.startsWith(before) ||
+        !newText.endsWith(after) ||
+        newText.length < before.length + after.length) {
+      return oldValue;
+    }
+    final inserted = newText.substring(
+      before.length,
+      newText.length - after.length,
+    );
+
+    final room = _etcReasonMaxLength - _countOf(before + after);
+    if (room <= 0) return oldValue;
+    final kept = inserted.characters.take(room).toString();
+    final text = before + kept + after;
+    if (_countOf(text) > _etcReasonMaxLength) return oldValue;
+
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: before.length + kept.length),
     );
   }
 }

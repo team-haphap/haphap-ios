@@ -23,6 +23,9 @@ class LeavePage extends ConsumerStatefulWidget {
 
 class _LeavePageState extends ConsumerState<LeavePage> {
   final _etcReasonController = TextEditingController();
+  final _etcReasonFocusNode = FocusNode();
+  final _scrollController = ScrollController();
+  double _lastKeyboardInset = 0;
 
   @override
   void initState() {
@@ -32,12 +35,43 @@ class _LeavePageState extends ConsumerState<LeavePage> {
           .read(leaveProvider.notifier)
           .onEtcReasonChanged(_etcReasonController.text),
     );
+    _etcReasonFocusNode.addListener(() {
+      if (_etcReasonFocusNode.hasFocus) _scrollToBottom(animate: true);
+    });
   }
 
   @override
   void dispose() {
     _etcReasonController.dispose();
+    _etcReasonFocusNode.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  /// '기타' 입력란 아래의 글자수 카운터와 하단 버튼이 모두 보이도록
+  /// 맨 아래로 스크롤한다(QA SET003-1-1). 레이아웃이 끝난 다음 프레임에 잰다.
+  void _scrollToBottom({required bool animate}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final bottom = _scrollController.position.maxScrollExtent;
+      if (animate) {
+        _scrollController.animateTo(
+          bottom,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      } else {
+        _scrollController.jumpTo(bottom);
+      }
+    });
+  }
+
+  /// 키보드가 올라오는 동안 화면이 줄어드는 만큼 계속 맨 아래를 따라간다.
+  void _followKeyboard(double keyboardInset) {
+    if (keyboardInset > _lastKeyboardInset && _etcReasonFocusNode.hasFocus) {
+      _scrollToBottom(animate: false);
+    }
+    _lastKeyboardInset = keyboardInset;
   }
 
   @override
@@ -53,6 +87,8 @@ class _LeavePageState extends ConsumerState<LeavePage> {
 
     void onBackClick() => Navigator.of(context).pop();
 
+    _followKeyboard(MediaQuery.viewInsetsOf(context).bottom);
+
     return Scaffold(
       backgroundColor: AppColors.white,
       body: SafeArea(
@@ -63,6 +99,7 @@ class _LeavePageState extends ConsumerState<LeavePage> {
               LeaveTopBar(onBackClick: onBackClick),
               Expanded(
                 child: SingleChildScrollView(
+                  controller: _scrollController,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -99,11 +136,18 @@ class _LeavePageState extends ConsumerState<LeavePage> {
                       for (final reason in LeaveReasonType.values)
                         LeaveCheckItem(
                           text: reason.text,
-                          onCheckedChange: (_) =>
-                              notifier.onReasonClick(reason),
+                          onCheckedChange: (_) {
+                            notifier.onReasonClick(reason);
+                            if (reason == LeaveReasonType.etc &&
+                                ref.read(leaveProvider).selectedReason ==
+                                    reason) {
+                              _scrollToBottom(animate: true);
+                            }
+                          },
                           checked: reason == state.selectedReason,
                           isEtc: reason == LeaveReasonType.etc,
                           etcReasonController: _etcReasonController,
+                          etcReasonFocusNode: _etcReasonFocusNode,
                         ),
                       const SizedBox(height: 2),
                       Padding(
