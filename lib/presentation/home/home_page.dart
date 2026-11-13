@@ -33,7 +33,11 @@ class _HomePageState extends ConsumerState<HomePage> {
     // Android `LifecycleEventEffect(ON_RESUME)`에 대응 — 최초 진입, 앱 복귀,
     // 홈 탭 재진입, 상세/검색 화면에서 돌아올 때 사용자 섹션을 갱신한다.
     _lifecycleListener = AppLifecycleListener(onResume: _refreshUserSections);
-    Future.microtask(_refreshUserSections);
+    Future.microtask(() {
+      if (!mounted) return;
+      ref.read(homeProvider.notifier).resetCategoriesOnEntry();
+      _refreshUserSections();
+    });
   }
 
   @override

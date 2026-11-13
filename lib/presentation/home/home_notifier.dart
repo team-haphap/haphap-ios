@@ -59,7 +59,7 @@ class HomeState {
 }
 
 /// Android `HomeViewModel.kt`에 대응.
-class HomeNotifier extends AutoDisposeNotifier<HomeState> {
+class HomeNotifier extends Notifier<HomeState> {
   bool _disposed = false;
   bool _refreshing = false;
 
@@ -71,6 +71,7 @@ class HomeNotifier extends AutoDisposeNotifier<HomeState> {
   }
 
   void _fetchAll() {
+    if (_disposed) return;
     _fetchBannerList();
     _fetchPopularPostings();
   }
@@ -134,6 +135,13 @@ class HomeNotifier extends AutoDisposeNotifier<HomeState> {
         state = state.copyWith(popularLoading: false, popularError: true);
         debugPrint('인기 공고 조회 실패: $error');
     }
+  }
+
+  /// 탭 재진입 시 필터는 초기화하되 사용자 목록 캐시는 유지한다.
+  void resetCategoriesOnEntry() {
+    if (_disposed || state.selectedCategories.isEmpty) return;
+    state = state.copyWith(selectedCategories: const {});
+    _fetchPopularPostings();
   }
 
   void updateSelectedChips(String label) {

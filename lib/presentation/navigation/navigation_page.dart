@@ -6,7 +6,6 @@ import '../../core/fcm/haphap_notification.dart';
 import '../../core/widgets/haphap_nav_bar.dart';
 import '../calendar/calendar_page.dart';
 import '../home/home_page.dart';
-import '../home/home_riverpod.dart';
 import '../jobdetail/job_detail_page.dart';
 import '../joblist/job_list_page.dart';
 import '../mypage/mypage_page.dart';
@@ -52,13 +51,11 @@ class _NavigationPageState extends ConsumerState<NavigationPage> {
 
   @override
   Widget build(BuildContext context) {
-    // 메인 화면이 살아 있는 동안 홈 캐시를 보존하고 로그아웃 시 폐기한다.
-    ref.listen(homeProvider, (_, _) {});
     final currentTab = ref.watch(navigationProvider);
 
     // Android `MainAppState.navigate`는 탭을 옮길 때 이전 탭 화면을 백스택에서
     // 지운다(popUpTo inclusive). 그래서 현재 탭 하나만 그리고, 탭을 떠나면 그
-    // 화면의 상태(autoDispose)도 함께 사라져 다시 들어오면 처음부터 시작한다.
+    // 화면의 상태(autoDispose)도 함께 사라진다. 홈은 세션 캐시를 별도로 유지한다.
     final page = switch (currentTab) {
       AppNavTab.home => const HomePage(),
       AppNavTab.list => const JobListPage(),

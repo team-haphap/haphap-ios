@@ -131,4 +131,24 @@ void main() {
     await flush();
     expect(container.read(homeProvider).myApplicationCardList, isEmpty);
   });
+  test('cache survives without listeners and category resets on reentry', () async {
+    final initial = notifier.refreshUserSections();
+    repository.applications[0].complete(const Ok([card]));
+    await initial;
+    notifier.updateSelectedChips('기획');
+    // No NavigationPage listener is needed to retain the session cache.
+    final unobserved = ProviderContainer(
+      overrides: [homeRepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(unobserved.dispose);
+    final cached = unobserved.read(homeProvider.notifier);
+    await flush();
+    await flush();
+    expect(identical(unobserved.read(homeProvider.notifier), cached), isTrue);
+    notifier.resetCategoriesOnEntry();
+    expect(container.read(homeProvider).selectedCategories, isEmpty);
+    expect(container.read(homeProvider).myApplicationCardList, [card]);
+    expect(container.read(homeProvider).popularLoading, isTrue);
+  });
+
 }

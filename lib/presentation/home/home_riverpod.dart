@@ -20,6 +20,7 @@ final homeRepositoryProvider = Provider<HomeRepository>(
   (ref) => HomeRepositoryImpl(ref.read(_homeDataSourceProvider)),
 );
 
-final homeProvider = NotifierProvider.autoDispose<HomeNotifier, HomeState>(
+// 로그인 세션의 ProviderScope가 교체될 때까지 사용자 목록 캐시를 유지한다.
+final homeProvider = NotifierProvider<HomeNotifier, HomeState>(
   HomeNotifier.new,
 );
