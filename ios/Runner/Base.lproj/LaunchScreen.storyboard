@@ -16,13 +16,35 @@
                     <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <imageView opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center" image="LaunchImage" translatesAutoresizingMaskIntoConstraints="NO" id="YRO-k0-Ey4">
+                            <!-- Flutter SplashPage의 SafeArea 영역 -->
+                            <view userInteractionEnabled="NO" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="sAf-eA-rEa">
+                                <color key="backgroundColor" white="0.0" alpha="0.0" colorSpace="calibratedWhite"/>
+                            </view>
+                            <!-- logo_img 120x121: 하단 묶음(28 + 22 + 12 + 19.6)을 뺀 영역의 가운데 -->
+                            <imageView opaque="NO" clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="LaunchImage" translatesAutoresizingMaskIntoConstraints="NO" id="YRO-k0-Ey4">
+                                <constraints>
+                                    <constraint firstAttribute="width" constant="120" id="lgW-0w-001"/>
+                                    <constraint firstAttribute="height" constant="121" id="lgH-0h-001"/>
+                                </constraints>
+                            </imageView>
+                            <!-- typo_logo 144x22: SafeArea 아래에서 28 + 19.6(문구) + 12 위 -->
+                            <imageView opaque="NO" clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="LaunchTypo" translatesAutoresizingMaskIntoConstraints="NO" id="tYp-oL-gO1">
+                                <constraints>
+                                    <constraint firstAttribute="width" constant="144" id="tyW-0w-001"/>
+                                    <constraint firstAttribute="height" constant="22" id="tyH-0h-001"/>
+                                </constraints>
                             </imageView>
                         </subviews>
                         <color key="backgroundColor" red="1" green="1" blue="1" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
+                            <constraint firstItem="sAf-eA-rEa" firstAttribute="leading" secondItem="Ze5-6b-2t3" secondAttribute="leading" id="saL-ea-001"/>
+                            <constraint firstItem="sAf-eA-rEa" firstAttribute="trailing" secondItem="Ze5-6b-2t3" secondAttribute="trailing" id="saT-ea-001"/>
+                            <constraint firstItem="sAf-eA-rEa" firstAttribute="top" secondItem="Ydg-fD-yQy" secondAttribute="bottom" id="saP-ea-001"/>
+                            <constraint firstItem="xbc-2k-c8Z" firstAttribute="top" secondItem="sAf-eA-rEa" secondAttribute="bottom" id="saB-ea-001"/>
                             <constraint firstItem="YRO-k0-Ey4" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="1a2-6s-vTC"/>
-                            <constraint firstItem="YRO-k0-Ey4" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="4X2-HB-R7a"/>
+                            <constraint firstItem="YRO-k0-Ey4" firstAttribute="centerY" secondItem="sAf-eA-rEa" secondAttribute="centerY" constant="-40.8" id="4X2-HB-R7a"/>
+                            <constraint firstItem="tYp-oL-gO1" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="tyX-ce-001"/>
+                            <constraint firstItem="sAf-eA-rEa" firstAttribute="bottom" secondItem="tYp-oL-gO1" secondAttribute="bottom" constant="59.6" id="tyB-ot-001"/>
                         </constraints>
                     </view>
                 </viewController>
@@ -32,6 +54,7 @@
         </scene>
     </scenes>
     <resources>
-        <image name="LaunchImage" width="168" height="185"/>
+        <image name="LaunchImage" width="360" height="384"/>
+        <image name="LaunchTypo" width="1648" height="272"/>
     </resources>
 </document>
