@@ -42,7 +42,7 @@ const _navItems = [
   ),
   _NavItemSpec(
     tab: AppNavTab.my,
-    label: '마이',
+    label: '커뮤니티',
     iconAsset: 'assets/icons/nav/icn_my.svg',
   ),
 ];
