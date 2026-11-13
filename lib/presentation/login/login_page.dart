@@ -14,11 +14,34 @@ import 'widgets/apple_login_button.dart';
 import 'widgets/kakao_login_button.dart';
 
 /// 회원가입 및 로그인 화면 (Android `LoginScreen.kt`에 대응)
-class LoginPage extends ConsumerWidget {
+class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends ConsumerState<LoginPage> {
+  late final AppLifecycleListener _lifecycleListener;
+
+  @override
+  void initState() {
+    super.initState();
+    // 카카오톡 앱전환 중 멈춘 채로 사용자가 돌아오는 경우를 감지한다.
+    _lifecycleListener = AppLifecycleListener(
+      onPause: () => ref.read(loginProvider.notifier).onAppPaused(),
+      onResume: () => ref.read(loginProvider.notifier).onAppResumed(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycleListener.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(loginProvider);
 
     ref.listen(loginProvider, (previous, next) {
@@ -32,19 +55,35 @@ class LoginPage extends ConsumerWidget {
       }
     });
 
+    final isLoading = switch (state.loginUiState) {
+      LoginUiStateLoading() || LoginUiStateSuccess() => true,
+      LoginUiStateIdle() || LoginUiStateFailure() => false,
+    };
+
     return Scaffold(
       backgroundColor: AppColors.white,
       body: SafeArea(
-        child: switch (state.loginUiState) {
-          LoginUiStateLoading() ||
-          LoginUiStateSuccess() => const HapHapCircularProgressIndicator(),
-          LoginUiStateIdle() || LoginUiStateFailure() => _LoginContent(
-            onKakaoLoginClick: () =>
-                ref.read(loginProvider.notifier).loginWithKakao(),
-            onAppleLoginClick: () =>
-                ref.read(loginProvider.notifier).loginWithApple(),
-          ),
-        },
+        // 로딩 중에도 버튼 영역(ToastBottomInset)을 트리에 남겨 둔다.
+        // 빼 버리면 실패 토스트가 뜨는 순간 높이를 잴 수 없어 토스트가
+        // 버튼을 덮는다(QA SIGN003).
+        child: Stack(
+          children: [
+            Visibility.maintain(
+              visible: !isLoading,
+              child: IgnorePointer(
+                ignoring: isLoading,
+                child: _LoginContent(
+                  onKakaoLoginClick: () =>
+                      ref.read(loginProvider.notifier).loginWithKakao(),
+                  onAppleLoginClick: () =>
+                      ref.read(loginProvider.notifier).loginWithApple(),
+                ),
+              ),
+            ),
+            if (isLoading)
+              const Positioned.fill(child: HapHapCircularProgressIndicator()),
+          ],
+        ),
       ),
     );
   }

@@ -1,5 +1,5 @@
 import 'dart:async' show TimeoutException;
-import 'dart:io' show SocketException;
+import 'dart:io' show InternetAddress, SocketException;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -21,6 +21,14 @@ const _alreadyRegisteredMessage = '이미 가입된 계정이 있어요.';
 /// 신규 가입 시 필수 동의항목(이메일/이름)을 거부해 가입이 안 된 경우의 서버 code.
 const _signUpFailureCodes = {'EMAIL_REQUIRED', 'NAME_REQUIRED'};
 const _httpConflict = 409;
+
+/// 로그인 전 네트워크 확인에 쓰는 카카오 인증 서버 호스트와 제한 시간.
+const _networkProbeHost = 'kauth.kakao.com';
+const _networkProbeTimeout = Duration(seconds: 3);
+
+/// 카카오톡에서 앱으로 돌아온 뒤 SDK 콜백을 기다리는 최대 시간.
+/// 정상 복귀(URL 콜백)는 이보다 훨씬 빨리 끝난다.
+const _kakaoTalkReturnGrace = Duration(seconds: 2);
 
 /// Android `LoginContract.kt`에 대응.
 sealed class LoginUiState {
@@ -84,12 +92,47 @@ class LoginNotifier extends Notifier<LoginState> {
   @override
   LoginState build() => const LoginState();
 
+  /// 카카오 로그인 시도 번호. 버려진 시도의 늦은 결과를 무시하는 데 쓴다.
+  int _kakaoAttempt = 0;
+
+  /// 카카오톡 앱전환 로그인 결과를 기다리는 중인지.
+  bool _awaitingKakaoTalk = false;
+
+  /// 기다리는 동안 앱이 백그라운드(카카오톡)로 나갔다 왔는지.
+  bool _leftForKakaoTalk = false;
+
+  /// 앱이 백그라운드로 나갈 때 `LoginPage`가 호출한다.
+  void onAppPaused() {
+    if (_awaitingKakaoTalk) _leftForKakaoTalk = true;
+  }
+
+  /// 앱이 다시 앞으로 올 때 `LoginPage`가 호출한다.
+  ///
+  /// 오프라인 등으로 카카오톡이 멈춰 사용자가 직접 돌아오면 SDK 콜백이
+  /// 오지 않아 무한로딩에 빠진다(QA SIGN005/LOG004). 카카오톡에 갔다 돌아온
+  /// 뒤 [_kakaoTalkReturnGrace] 안에 결과가 없으면 실패로 처리한다.
+  void onAppResumed() {
+    if (!_awaitingKakaoTalk || !_leftForKakaoTalk) return;
+    final attempt = _kakaoAttempt;
+    Future<void>.delayed(_kakaoTalkReturnGrace, () {
+      if (!_awaitingKakaoTalk || attempt != _kakaoAttempt) return;
+      _kakaoAttempt++;
+      _awaitingKakaoTalk = false;
+      _leftForKakaoTalk = false;
+      _onLoginFailure();
+    });
+  }
+
   Future<void> loginWithKakao() async {
     if (state.loginUiState is LoginUiStateLoading) return;
     state = state.copyWith(loginUiState: const LoginUiStateLoading());
+    final attempt = ++_kakaoAttempt;
+    bool isStale() => attempt != _kakaoAttempt;
 
     try {
-      final kakaoToken = await _issueKakaoAccessToken();
+      await _ensureNetworkAvailable();
+      final kakaoToken = await _issueKakaoAccessToken(attempt);
+      if (isStale()) return;
       final result = await ref
           .read(authRepositoryProvider)
           .postKakaoLogin(kakaoToken.accessToken);
@@ -107,12 +150,32 @@ class LoginNotifier extends Notifier<LoginState> {
           _onLoginFailure(_failureMessageOf(error));
       }
     } on _KakaoLoginCancelled {
+      if (isStale()) return;
       state = state.copyWith(loginUiState: const LoginUiStateIdle());
     } on _KakaoLoginNetworkError {
+      if (isStale()) return;
       _onLoginFailure();
     } catch (e) {
+      if (isStale()) return;
       debugPrint('카카오 로그인 실패: $e');
       _onLoginFailure();
+    }
+  }
+
+  /// 오프라인이면 카카오톡으로 넘어가기 전에 바로 실패시킨다.
+  /// 넘어간 뒤에는 카카오톡이 멈춰 앱이 결과를 받지 못한다.
+  Future<void> _ensureNetworkAvailable() async {
+    try {
+      final result = await InternetAddress.lookup(
+        _networkProbeHost,
+      ).timeout(_networkProbeTimeout);
+      if (result.isEmpty || result.first.rawAddress.isEmpty) {
+        throw const _KakaoLoginNetworkError();
+      }
+    } on SocketException {
+      throw const _KakaoLoginNetworkError();
+    } on TimeoutException {
+      throw const _KakaoLoginNetworkError();
     }
   }
 
@@ -196,20 +259,36 @@ class LoginNotifier extends Notifier<LoginState> {
     return _loginFailureMessage;
   }
 
-  Future<OAuthToken> _issueKakaoAccessToken() async {
+  Future<OAuthToken> _issueKakaoAccessToken(int attempt) async {
     final installed = await isKakaoTalkInstalled();
     if (!installed) {
       return _loginWithKakaoAccount();
     }
+
+    final OAuthToken token;
+    _awaitingKakaoTalk = true;
+    _leftForKakaoTalk = false;
     try {
-      return await UserApi.instance.loginWithKakaoTalk();
+      token = await UserApi.instance.loginWithKakaoTalk();
     } catch (e) {
       if (_isCancelledByUser(e)) throw const _KakaoLoginCancelled();
       if (_isNetworkError(e)) throw const _KakaoLoginNetworkError();
       // 카카오톡 앱전환 로그인이 취소/네트워크 오류가 아닌 다른 이유로
       // 실패한 경우에만 브라우저 계정 로그인으로 폴백한다.
+      // 브라우저 로그인은 앱 안에서 뜨므로 복귀 감시를 먼저 끈다.
+      _stopAwaitingKakaoTalk(attempt);
       return _loginWithKakaoAccount();
+    } finally {
+      _stopAwaitingKakaoTalk(attempt);
     }
+    return token;
+  }
+
+  /// 이미 버려진 시도가 늦게 끝나도 새 시도의 감시 상태를 건드리지 않는다.
+  void _stopAwaitingKakaoTalk(int attempt) {
+    if (attempt != _kakaoAttempt) return;
+    _awaitingKakaoTalk = false;
+    _leftForKakaoTalk = false;
   }
 
   Future<OAuthToken> _loginWithKakaoAccount() async {
