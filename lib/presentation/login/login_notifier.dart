@@ -1,4 +1,4 @@
-import 'dart:async' show Timer, TimeoutException;
+import 'dart:async' show TimeoutException;
 import 'dart:io' show InternetAddress, SocketException;
 
 import 'package:dio/dio.dart';
@@ -11,6 +11,7 @@ import '../../core/fcm/fcm_riverpod.dart';
 import '../../core/util/result.dart';
 import '../../core/widgets/toast/haphap_toast_trigger.dart';
 import '../../core/widgets/toast/haphap_toast_visuals.dart';
+import 'kakao_talk_return_watcher.dart';
 import 'login_riverpod.dart';
 
 // iOS 디자인(로그인 섹션)의 실패 토스트 문구.
@@ -29,11 +30,6 @@ const _withdrawalInProgressCode = 'WITHDRAWAL_IN_PROGRESS';
 /// 로그인 전 네트워크 확인에 쓰는 카카오 인증 서버 호스트와 제한 시간.
 const _networkProbeHost = 'kauth.kakao.com';
 const _networkProbeTimeout = Duration(seconds: 3);
-
-/// 카카오톡에서 앱으로 돌아온 뒤 로딩을 풀기 전까지 SDK 콜백을 기다리는 시간.
-/// 이 시간이 지나도 시도 자체는 버리지 않으므로, 콜백이 늦게 오면 로그인은
-/// 그대로 이어진다.
-const _kakaoTalkReturnGrace = Duration(seconds: 3);
 
 /// Android `LoginContract.kt`에 대응.
 sealed class LoginUiState {
@@ -97,9 +93,9 @@ class LoginNotifier extends Notifier<LoginState> {
   @override
   LoginState build() {
     ref.onDispose(() {
-      _returnTimer?.cancel();
-      // 폐기된 뒤 늦게 끝난 시도가 state를 건드리지 않게 무효화한다.
+      // 폐기된 뒤 늦게 끝난 시도가 state를 건드리거나 인증창을 열지 않게 한다.
       _kakaoAttempt++;
+      _kakaoTalkWatcher.reset();
     });
     return const LoginState();
   }
@@ -108,37 +104,16 @@ class LoginNotifier extends Notifier<LoginState> {
   /// 무효가 되고, 그 시도의 늦은 결과는 무시한다.
   int _kakaoAttempt = 0;
 
-  /// 복귀 후 응답이 없어 로딩을 풀어 준 시도. 늦게 온 성공은 받아들이지만
-  /// 실패 토스트를 다시 띄우거나 브라우저 로그인으로 폴백하지는 않는다.
-  int? _releasedAttempt;
-
-  Timer? _returnTimer;
-
-  /// 카카오톡 앱전환 로그인 결과를 기다리는 중인지.
-  bool _awaitingKakaoTalk = false;
-
-  /// 기다리는 동안 앱이 백그라운드(카카오톡)로 나갔다 왔는지.
-  bool _leftForKakaoTalk = false;
+  final _kakaoTalkWatcher = KakaoTalkReturnWatcher();
 
   /// 앱이 백그라운드로 나갈 때 `LoginPage`가 호출한다.
-  void onAppPaused() {
-    if (_awaitingKakaoTalk) _leftForKakaoTalk = true;
-  }
+  void onAppPaused() => _kakaoTalkWatcher.onAppPaused();
 
-  /// 앱이 다시 앞으로 올 때 `LoginPage`가 호출한다.
-  ///
-  /// 오프라인 등으로 카카오톡이 멈춰 사용자가 직접 돌아오면 SDK 콜백이
-  /// 오지 않아 무한로딩에 빠진다(QA SIGN005/LOG004). 카카오톡에 갔다 돌아온
-  /// 뒤 [_kakaoTalkReturnGrace] 안에 결과가 없으면 로딩을 풀고 실패 토스트를
-  /// 띄워 다시 시도할 수 있게 한다.
+  /// 앱이 다시 앞으로 올 때 `LoginPage`가 호출한다. 카카오톡에 갔다 돌아왔는데
+  /// 결과가 없으면 로딩을 풀고 실패 토스트를 띄워 다시 시도할 수 있게 한다.
   void onAppResumed() {
-    if (!_awaitingKakaoTalk || !_leftForKakaoTalk) return;
-    final attempt = _kakaoAttempt;
-    _returnTimer?.cancel();
-    _returnTimer = Timer(_kakaoTalkReturnGrace, () {
-      if (!_awaitingKakaoTalk || attempt != _kakaoAttempt) return;
-      _releasedAttempt = attempt;
-      _onLoginFailure();
+    _kakaoTalkWatcher.onAppResumed((attempt) {
+      if (attempt == _kakaoAttempt) _onLoginFailure();
     });
   }
 
@@ -147,15 +122,16 @@ class LoginNotifier extends Notifier<LoginState> {
     state = state.copyWith(loginUiState: const LoginUiStateLoading());
     final attempt = ++_kakaoAttempt;
     bool isStale() => attempt != _kakaoAttempt;
-    bool isReleased() => _releasedAttempt == attempt;
+    bool isReleased() => _kakaoTalkWatcher.isReleased(attempt);
 
     try {
       await _ensureNetworkAvailable();
+      if (isStale()) return;
       final kakaoToken = await _issueKakaoAccessToken(attempt);
       if (isStale()) return;
       if (isReleased()) {
         // 로딩을 풀어 준 뒤에 콜백이 왔다 — 인증은 됐으니 로그인을 이어간다.
-        _releasedAttempt = null;
+        _kakaoTalkWatcher.clearRelease(attempt);
         state = state.copyWith(loginUiState: const LoginUiStateLoading());
       }
       final result = await ref
@@ -211,8 +187,10 @@ class LoginNotifier extends Notifier<LoginState> {
   Future<void> loginWithApple() async {
     if (state.loginUiState is LoginUiStateLoading) return;
     state = state.copyWith(loginUiState: const LoginUiStateLoading());
-    // 응답 없이 풀어 둔 카카오 시도가 늦게 끝나 애플 로그인과 겹치지 않게 한다.
+    // 응답 없이 풀어 둔 카카오 시도가 늦게 끝나거나, 남은 카카오톡 복귀
+    // 감시가 애플 인증창 왕복을 카카오 복귀로 오인하지 않게 정리한다.
     _kakaoAttempt++;
+    _kakaoTalkWatcher.reset();
 
     try {
       final credential = await SignInWithApple.getAppleIDCredential(
@@ -292,13 +270,14 @@ class LoginNotifier extends Notifier<LoginState> {
 
   Future<OAuthToken> _issueKakaoAccessToken(int attempt) async {
     final installed = await isKakaoTalkInstalled();
+    // 확인하는 사이 무효가 됐으면(폐기·다른 로그인) 인증창을 열지 않는다.
+    if (attempt != _kakaoAttempt) throw const _KakaoLoginCancelled();
     if (!installed) {
       return _loginWithKakaoAccount();
     }
 
     final OAuthToken token;
-    _awaitingKakaoTalk = true;
-    _leftForKakaoTalk = false;
+    _kakaoTalkWatcher.start(attempt);
     try {
       token = await UserApi.instance.loginWithKakaoTalk();
     } catch (e) {
@@ -307,25 +286,17 @@ class LoginNotifier extends Notifier<LoginState> {
       // 카카오톡 앱전환 로그인이 취소/네트워크 오류가 아닌 다른 이유로
       // 실패한 경우에만 브라우저 계정 로그인으로 폴백한다.
       // 브라우저 로그인은 앱 안에서 뜨므로 복귀 감시를 먼저 끈다.
-      _stopAwaitingKakaoTalk(attempt);
+      _kakaoTalkWatcher.stop(attempt);
       // 이미 무효가 됐거나 로딩을 풀어 준 시도라면 사용자가 다른 행동을
       // 하는 중일 수 있으니 인증창을 새로 띄우지 않는다.
-      if (attempt != _kakaoAttempt || _releasedAttempt == attempt) {
+      if (attempt != _kakaoAttempt || _kakaoTalkWatcher.isReleased(attempt)) {
         throw const _KakaoLoginCancelled();
       }
       return _loginWithKakaoAccount();
     } finally {
-      _stopAwaitingKakaoTalk(attempt);
+      _kakaoTalkWatcher.stop(attempt);
     }
     return token;
-  }
-
-  /// 이미 버려진 시도가 늦게 끝나도 새 시도의 감시 상태를 건드리지 않는다.
-  void _stopAwaitingKakaoTalk(int attempt) {
-    if (attempt != _kakaoAttempt) return;
-    _returnTimer?.cancel();
-    _awaitingKakaoTalk = false;
-    _leftForKakaoTalk = false;
   }
 
   Future<OAuthToken> _loginWithKakaoAccount() async {
