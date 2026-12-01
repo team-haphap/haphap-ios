@@ -49,12 +49,17 @@ void _addLogging(Dio dio) {
   }
 }
 
-final dioProvider = Provider<Dio>((ref) {
-  final tokenDataSource = ref.read(localTokenDataSourceProvider);
-
-  // 토큰 재발급/재시도 전용 — TokenAuthenticator가 없는 Dio.
+/// 토큰 재발급/재시도 전용 — TokenAuthenticator가 없는 Dio.
+/// (스플래시의 토큰 재발급도 이걸 써서 세션 만료 이벤트와 엮이지 않게 한다.)
+final plainDioProvider = Provider<Dio>((ref) {
   final plainDio = Dio(_baseOptions());
   _addLogging(plainDio);
+  return plainDio;
+});
+
+final dioProvider = Provider<Dio>((ref) {
+  final tokenDataSource = ref.read(localTokenDataSourceProvider);
+  final plainDio = ref.read(plainDioProvider);
 
   final dio = Dio(_baseOptions());
   dio.interceptors.addAll([
