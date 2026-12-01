@@ -21,13 +21,6 @@ extension JobListItemDtoMapper on JobListItemDto {
 }
 
 extension JobListResponseDtoMapper on JobListResponseDto {
-  /// 화면설계서 '마감된 공고' — 마감 공고는 리스트 맨 아래로(그 안의 순서는
-  /// 서버 정렬 그대로).
-  List<JobListItemModel> toModel() {
-    final items = postings.map((e) => e.toModel()).toList();
-    return [
-      ...items.where((e) => e.dDay != '마감'),
-      ...items.where((e) => e.dDay == '마감'),
-    ];
-  }
+  List<JobListItemModel> toModel() =>
+      closedPostingsLast(postings.map((e) => e.toModel()).toList());
 }

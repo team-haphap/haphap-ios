@@ -1,4 +1,7 @@
-/// Android `SearchResultItemModel.kt` + `SearchResultPageModel`에 대응.
+import '../joblist/job_list_item_model.dart';
+
+/// Android `SearchResultPageModel`에 대응. 카드 한 장은 공고 리스트와 같은
+/// [JobListItemModel]을 쓴다(같은 카드·같은 칩 규칙).
 class SearchResultPageModel {
   const SearchResultPageModel({
     required this.results,
@@ -7,29 +10,8 @@ class SearchResultPageModel {
     required this.hasNext,
   });
 
-  final List<SearchResultItemModel> results;
+  final List<JobListItemModel> results;
   final int page;
   final int size;
   final bool hasNext;
-}
-
-class SearchResultItemModel {
-  const SearchResultItemModel({
-    required this.id,
-    required this.imageUrl,
-    required this.companyName,
-    required this.category,
-    required this.stage,
-    required this.dDay,
-    required this.title,
-  });
-
-  final int id;
-  final String imageUrl;
-  final String companyName;
-  /// 서버가 내려준 카테고리 라벨 그대로 (Android도 String으로 그대로 표시).
-  final String category;
-  final String stage;
-  final String dDay;
-  final String title;
 }

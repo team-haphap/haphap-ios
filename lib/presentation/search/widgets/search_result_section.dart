@@ -2,12 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../core/extensions/scroll_controller_ext.dart';
 import '../../../core/state/ui_state.dart';
-import '../../../core/type/card_type.dart';
-import '../../../core/widgets/card/haphap_card.dart';
-import '../../../core/widgets/chip/haphap_category_chip_list.dart';
-import '../../../data/model/search/search_result_item_model.dart';
+import '../../../data/model/joblist/job_list_item_model.dart';
 import '../../../domain/entity/home/job_category.dart';
-import 'search_icon_empty.dart';
+import '../../joblist/widgets/job_posting_grid.dart';
 
 /// Android `SearchResultSection.kt`에 대응.
 class SearchResultSection extends StatefulWidget {
@@ -21,10 +18,10 @@ class SearchResultSection extends StatefulWidget {
     required this.onLoadMoreSearchList,
   });
 
-  final UiState<List<SearchResultItemModel>> searchResultUiState;
+  final UiState<List<JobListItemModel>> searchResultUiState;
   final Set<JobCategory> selectedCategories;
   final ValueChanged<String> onFilterClick;
-  final List<SearchResultItemModel> searchResultList;
+  final List<JobListItemModel> searchResultList;
   final ValueChanged<int> onCardClick;
   final VoidCallback onLoadMoreSearchList;
 
@@ -65,80 +62,19 @@ class _SearchResultSectionState extends State<SearchResultSection> {
   @override
   Widget build(BuildContext context) {
     final uiState = widget.searchResultUiState;
+    // 더 불러오는 중에는 이미 받은 목록을 그대로 보여준다.
     final showGrid = uiState is UiStateSuccess || uiState is UiStateLoading;
-
-    return Column(
-      children: [
-        HapHapCategoryChipList(
-          selectedCategories: widget.selectedCategories,
-          onFilterClick: widget.onFilterClick,
-        ),
-        const SizedBox(height: 10),
-        Expanded(
-          child: !showGrid
-              ? const SizedBox.shrink()
-              // Android는 Empty 상태(성공했는데 비었음)에서만 빈 화면을 띄운다.
-              : uiState is UiStateSuccess && widget.searchResultList.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.only(top: 186),
-                  child: SearchIconEmpty(text: '검색 결과가 없습니다'),
-                )
-              : ListView.separated(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 2,
-                  ),
-                  itemCount: (widget.searchResultList.length / 2).ceil(),
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, rowIndex) {
-                    final leftIndex = rowIndex * 2;
-                    final rightIndex = leftIndex + 1;
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: _SearchResultCard(
-                            job: widget.searchResultList[leftIndex],
-                            onCardClick: widget.onCardClick,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: rightIndex < widget.searchResultList.length
-                              ? _SearchResultCard(
-                                  job: widget.searchResultList[rightIndex],
-                                  onCardClick: widget.onCardClick,
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SearchResultCard extends StatelessWidget {
-  const _SearchResultCard({required this.job, required this.onCardClick});
-
-  final SearchResultItemModel job;
-  final ValueChanged<int> onCardClick;
-
-  @override
-  Widget build(BuildContext context) {
-    return HapHapCard(
-      type: CardType.small,
-      imageUrl: job.imageUrl,
-      category: job.category,
-      stage: job.stage,
-      dDay: job.dDay,
-      company: job.companyName,
-      description: job.title,
-      onCardClick: () => onCardClick(job.id),
+    final list = widget.searchResultList;
+    return JobPostingGrid(
+      selectedCategories: widget.selectedCategories,
+      onFilterClick: widget.onFilterClick,
+      // Android는 성공했는데 비었을 때만 빈 화면을 띄운다.
+      items: !showGrid || (uiState is UiStateLoading && list.isEmpty)
+          ? null
+          : list,
+      emptyText: '검색 결과가 없습니다',
+      onCardClick: widget.onCardClick,
+      controller: _scrollController,
     );
   }
 }

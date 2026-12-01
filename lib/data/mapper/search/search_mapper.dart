@@ -1,4 +1,6 @@
 import '../../local/model/recent_search_entity.dart';
+import '../../model/joblist/job_list_item_model.dart';
+import '../home/home_mapper.dart' show homeCardStage;
 import '../../model/search/range_model.dart';
 import '../../model/search/recent_search_item_model.dart';
 import '../../model/search/related_keyword_item_model.dart';
@@ -38,15 +40,19 @@ extension PopularListResponseDtoMapper on PopularListResponseDto {
 }
 
 extension SearchResultItemDtoMapper on SearchResultItemDto {
-  SearchResultItemModel toModel() => SearchResultItemModel(
-    id: postingId,
-    imageUrl: imageUrl,
-    companyName: companyName,
-    category: categoryName,
-    stage: nextStage ?? '',
-    dDay: dDay,
-    title: title,
-  );
+  /// 공고 리스트와 같은 칩 규칙('발표' 없이, 다음 전형 없으면 [마감]).
+  JobListItemModel toModel() {
+    final chip = homeCardStage(nextStage, dDay);
+    return JobListItemModel(
+      id: postingId,
+      imageUrl: imageUrl,
+      company: companyName,
+      title: title,
+      category: categoryName,
+      stage: chip.stage,
+      dDay: chip.dDay,
+    );
+  }
 }
 
 extension SearchResultListResponseDtoMapper on SearchResultListResponseDto {

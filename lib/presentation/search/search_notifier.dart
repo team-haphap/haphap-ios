@@ -7,7 +7,7 @@ import '../../data/model/search/recent_search_item_model.dart';
 import '../../data/model/search/related_keyword_item_model.dart';
 import '../../data/model/search/search_auto_complete_item_model.dart';
 import '../../data/model/search/search_popular_item_model.dart';
-import '../../data/model/search/search_result_item_model.dart';
+import '../../data/model/joblist/job_list_item_model.dart';
 import '../../domain/entity/home/job_category.dart';
 import 'search_riverpod.dart';
 
@@ -38,12 +38,12 @@ class SearchState {
 
   /// 비어있으면 "전체" 선택을 의미한다.
   final Set<JobCategory> selectedCategories;
-  final List<SearchResultItemModel> searchResultList;
+  final List<JobListItemModel> searchResultList;
   final List<RecentSearchItemModel> recentSearchList;
   final List<SearchPopularItemModel> trendJobList;
   final UiState<List<SearchPopularItemModel>> trendJobListUiState;
   final UiState<List<RecentSearchItemModel>> recentSearchListUiState;
-  final UiState<List<SearchResultItemModel>> searchResultListUiState;
+  final UiState<List<JobListItemModel>> searchResultListUiState;
 
   final int searchResultPage;
   final bool hasNextSearchResult;
@@ -61,12 +61,12 @@ class SearchState {
     List<SearchAutoCompleteItemModel>? searchAutoCompleteList,
     List<RelatedKeywordItemModel>? relatedKeywordList,
     Set<JobCategory>? selectedCategories,
-    List<SearchResultItemModel>? searchResultList,
+    List<JobListItemModel>? searchResultList,
     List<RecentSearchItemModel>? recentSearchList,
     List<SearchPopularItemModel>? trendJobList,
     UiState<List<SearchPopularItemModel>>? trendJobListUiState,
     UiState<List<RecentSearchItemModel>>? recentSearchListUiState,
-    UiState<List<SearchResultItemModel>>? searchResultListUiState,
+    UiState<List<JobListItemModel>>? searchResultListUiState,
     int? searchResultPage,
     bool? hasNextSearchResult,
     String? storedSearchText,
@@ -96,8 +96,11 @@ class SearchState {
 
 /// Android `SearchViewModel.kt`에 대응.
 class SearchNotifier extends AutoDisposeNotifier<SearchState> {
+  bool _disposed = false;
+
   @override
   SearchState build() {
+    ref.onDispose(() => _disposed = true);
     Future.microtask(() {
       getRecentSearchList();
       getPopularList();
@@ -209,17 +212,20 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
   }
 
   void updateSelectedChips(String label) {
-    state = state.copyWith(
-      selectedCategories: toggleJobCategorySelection(
-        state.selectedCategories,
-        label,
-      ),
-    );
+    final next = toggleJobCategorySelection(state.selectedCategories, label);
+    // 이미 선택된 상태를 다시 누르면 그대로 둔다(공고 리스트와 같음).
+    if (setEquals(next, state.selectedCategories)) return;
+    state = state.copyWith(selectedCategories: next);
     getSearchResultList();
   }
 
+  /// 가장 최근 검색 결과 요청 번호 — 칩·검색어를 바꾼 뒤 늦게 온 이전 응답
+  /// (이전 조건의 다음 페이지 포함)이 새 결과에 섞이지 않게 한다.
+  int _resultRequest = 0;
+
   Future<void> getSearchResultList({bool hasNextPage = false}) async {
     if (hasNextPage && !state.hasNextSearchResult) return;
+    final request = ++_resultRequest;
 
     final requestPage = hasNextPage ? state.searchResultPage + 1 : 0;
     state = state.copyWith(searchResultListUiState: const UiStateLoading());
@@ -235,12 +241,15 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
           page: requestPage,
           size: _defaultPageSize,
         );
+    if (_disposed || request != _resultRequest) return;
 
     switch (result) {
       case Ok(:final value):
-        final resultList = hasNextPage
-            ? [...state.searchResultList, ...value.results]
-            : value.results;
+        final resultList = closedPostingsLast(
+          hasNextPage
+              ? [...state.searchResultList, ...value.results]
+              : value.results,
+        );
         state = state.copyWith(
           searchResultList: resultList,
           searchResultListUiState: UiStateSuccess(resultList),
