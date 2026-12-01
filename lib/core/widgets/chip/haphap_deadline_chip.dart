@@ -19,6 +19,7 @@ class HapHapDeadlineChip extends StatelessWidget {
 
   /// 홈 카드(디자인 '모든 이 카드 글자수 고정') — 한 줄로 고정하고 전형명이
   /// 길면 전형명 쪽만 말줄임한다. D-day("확인 중" 등)는 항상 보인다.
+  /// '발표'는 붙이지 않는다(디자인 기준).
   final bool singleLine;
 
   @override
@@ -67,7 +68,8 @@ class HapHapDeadlineChip extends StatelessWidget {
         ),
       );
     }
-    final stageText = stage.isEmpty ? '발표' : '$stage 발표';
+    // 홈 카드는 디자인대로 '발표' 없이 "{전형명} {D-day}"(예: 2차 면접 확인 중).
+    final stageText = stage;
     return LayoutBuilder(
       builder: (context, constraints) => _pill(
         Row(

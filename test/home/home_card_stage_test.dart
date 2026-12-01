@@ -49,4 +49,11 @@ void main() {
     await pumpCard(t, '직무역량 및 조직적합성 종합 평가 최종 임원 면접', '아주 긴 서버 라벨이 내려온 경우입니다');
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('홈 카드 칩에는 "발표"를 붙이지 않는다', (t) async {
+    await pumpCard(t, '2차 실무진 면접전형', '확인 중');
+    expect(find.text('2차 실무진 면접전형 '), findsOneWidget);
+    expect(find.text('확인 중'), findsOneWidget);
+    expect(find.textContaining('발표'), findsNothing);
+  });
 }
