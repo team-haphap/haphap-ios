@@ -41,27 +41,36 @@ class HomeMyApplicationSection extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // 디자인 title 행: 높이 34, 글자는 박스 안쪽에서 5 들어감.
             Padding(
-              padding: const EdgeInsets.all(4),
-              child: Row(
-                children: [
-                  Text(
-                    '내 지원을 확인해보세요',
-                    style: AppTextStyles.bodySemiBold18.copyWith(
-                      color: AppColors.gray700,
-                    ),
-                  ),
-                  const Spacer(),
-                  NoRippleClickable(
-                    onTap: onMoreClick,
-                    child: Text(
-                      '전체보기',
-                      style: AppTextStyles.captionMedium12.copyWith(
-                        color: AppColors.gray300,
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: SizedBox(
+                height: 34,
+                child: Row(
+                  children: [
+                    Text(
+                      '내 지원을 확인해보세요',
+                      style: AppTextStyles.bodySemiBold18.copyWith(
+                        color: AppColors.gray700,
                       ),
                     ),
-                  ),
-                ],
+                    const Spacer(),
+                    NoRippleClickable(
+                      onTap: onMoreClick,
+                      child: SizedBox(
+                        height: 34,
+                        child: Center(
+                          child: Text(
+                            '전체보기',
+                            style: AppTextStyles.captionMedium12.copyWith(
+                              color: AppColors.gray300,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             for (final card in visible) ...[

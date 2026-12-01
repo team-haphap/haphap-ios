@@ -120,7 +120,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                   onBannerClick: _openUrl,
                 ),
                 if (state.myApplicationCardList.isNotEmpty) ...[
-                  const SizedBox(height: 8),
+                  // 디자인: 배너 영역 아래 16(8+8) 뒤에 내 지원 영역.
+                  const SizedBox(height: 16),
                   HomeMyApplicationSection(
                     myApplicationCardList: state.myApplicationCardList,
                     onListCardClick: _navigateToJobDetail,

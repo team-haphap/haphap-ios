@@ -22,7 +22,8 @@ class HomeTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       color: AppColors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      // 디자인 헤더 높이 42 — 24 높이 칩/아이콘 기준 위아래 9.
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
       child: Row(
         children: [
           SvgPicture.asset('assets/icons/home/logo_wordmark.svg', height: 20),

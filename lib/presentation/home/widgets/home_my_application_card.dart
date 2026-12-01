@@ -49,7 +49,8 @@ class HomeMyApplicationCard extends StatelessWidget {
               height: 46,
               foregroundDecoration: BoxDecoration(
                 border: Border.all(color: AppColors.gray100, width: 1),
-                borderRadius: BorderRadius.circular(8),
+                // 디자인: 로고 박스 radius 5(테두리와 이미지 같은 곡률).
+                borderRadius: BorderRadius.circular(5),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(5),
@@ -64,10 +65,15 @@ class HomeMyApplicationCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        companyName,
-                        style: AppTextStyles.bodySemiBold14.copyWith(
-                          color: AppColors.gray700,
+                      // 회사명이 아주 길어도 D-day 영역을 밀어내지 않게 말줄임.
+                      Flexible(
+                        child: Text(
+                          companyName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.bodySemiBold14.copyWith(
+                            color: AppColors.gray700,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 2),
