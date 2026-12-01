@@ -17,6 +17,7 @@ Widget popular({
       popularJobCardList: const [],
       selectedCategories: categories,
       onFilterClick: (_) {},
+      onFilterIconClick: () {},
       onPopularCardClick: (_) {},
     ),
   ),

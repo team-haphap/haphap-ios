@@ -21,6 +21,7 @@ class HomePopularJobSection extends StatefulWidget {
     required this.popularJobCardList,
     required this.selectedCategories,
     required this.onFilterClick,
+    required this.onFilterIconClick,
     required this.onPopularCardClick,
   });
 
@@ -28,10 +29,12 @@ class HomePopularJobSection extends StatefulWidget {
   final bool hasError;
   final List<PopularJobCardModel> popularJobCardList;
 
-
   /// 비어있으면 "전체" 선택을 의미한다.
   final Set<JobCategory> selectedCategories;
   final ValueChanged<String> onFilterClick;
+
+  /// 필터 아이콘 → '직군 선택' 바텀시트.
+  final VoidCallback onFilterIconClick;
   final ValueChanged<int> onPopularCardClick;
 
   @override
@@ -75,6 +78,8 @@ class _HomePopularJobSectionState extends State<HomePopularJobSection> {
           HapHapCategoryChipList(
             selectedCategories: widget.selectedCategories,
             onFilterClick: widget.onFilterClick,
+            onIconFilterClick: widget.onFilterIconClick,
+            filterBadgeCount: widget.selectedCategories.length,
           ),
           const SizedBox(height: 14),
           if (widget.hasError)
@@ -106,6 +111,7 @@ class _HomePopularJobSectionState extends State<HomePopularJobSection> {
                           width: 155,
                           child: HapHapCard(
                             type: CardType.big,
+                            categoryOnImage: true,
                             imageUrl: visible[i].logoImageUrl,
                             category: visible[i].category,
                             stage: visible[i].nextStage,

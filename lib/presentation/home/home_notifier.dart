@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/util/result.dart';
+import '../../core/widgets/toast/haphap_toast_trigger.dart';
+import '../../core/widgets/toast/haphap_toast_visuals.dart';
 import '../../data/model/home/home_banner_model.dart';
 import '../../data/model/home/my_application_card_model.dart';
 import '../../data/model/home/popular_job_card_model.dart';
@@ -30,7 +32,6 @@ class HomeState {
   final List<MyApplicationCardModel> myApplicationCardList;
   final List<RecentJobCardModel> recentJobCardList;
   final List<PopularJobCardModel> popularJobCardList;
-
 
   /// Android `CategoryChipState.queryCategoryList`에 대응 — "전체"면 null.
   List<String>? get queryCategoryList => selectedCategories.isEmpty
@@ -114,6 +115,27 @@ class HomeNotifier extends Notifier<HomeState> {
 
   Future<void> retryPopularPostings() => _fetchPopularPostings();
 
+  /// 화면설계서 1-7 — 홈에 다시 들어오면 인기 공고도 최신으로. 이미 보이는
+  /// 목록은 그대로 두고 뒤에서 갱신한다(실패하면 기존 목록 유지).
+  Future<void> refreshPopularPostings() async {
+    // 이미 불러오는 중이면(첫 진입, 칩 변경 직후) 그 결과를 쓴다.
+    if (_disposed || state.popularLoading) return;
+    if (state.popularError || state.popularJobCardList.isEmpty) {
+      return _fetchPopularPostings();
+    }
+    final request = ++_popularRequest;
+    final categoryParam = state.queryCategoryList;
+    final result = await ref
+        .read(homeRepositoryProvider)
+        .getPopularPostings(categoryParam);
+    if (_disposed || request != _popularRequest) return;
+    if (result case Ok(
+      :final value,
+    ) when listEquals(state.queryCategoryList, categoryParam)) {
+      state = state.copyWith(popularJobCardList: value);
+    }
+  }
+
   Future<void> _fetchPopularPostings() async {
     final request = ++_popularRequest;
     state = state.copyWith(popularLoading: true, popularError: false);
@@ -140,19 +162,12 @@ class HomeNotifier extends Notifier<HomeState> {
     }
   }
 
-  /// 탭 재진입 시 필터는 초기화하되 사용자 목록 캐시는 유지한다.
-  ///
-  /// 홈은 세션 동안 캐시되므로, 인기 공고가 실패 상태로 남아 있으면 재진입 때
-  /// 다시 불러온다. 재시도 버튼이 없어서 이게 없으면 칩을 바꾸기 전까지 오류
-  /// 화면이 계속 남는다.
-  void resetCategoriesOnEntry() {
+  /// 탭 재진입 — 화면설계서 5-8대로 고른 직군 필터는 유지한다(다른 화면에
+  /// 갔다 와도 같음). 홈은 세션 동안 캐시되므로 인기 공고가 실패 상태로 남아
+  /// 있으면 재진입 때 다시 불러온다.
+  void onHomeEntry() {
     if (_disposed) return;
-    if (state.selectedCategories.isNotEmpty) {
-      state = state.copyWith(selectedCategories: const {});
-      _fetchPopularPostings();
-    } else if (state.popularError) {
-      _fetchPopularPostings();
-    }
+    if (state.popularError) _fetchPopularPostings();
   }
 
   void updateSelectedChips(String label) {
@@ -163,6 +178,26 @@ class HomeNotifier extends Notifier<HomeState> {
       ),
     );
     _fetchPopularPostings();
+  }
+
+  /// '직군 선택' 바텀시트에서 [적용하기] — 고른 직군으로 바꾸고 안내 토스트를
+  /// 띄운다(디자인 '필터_적용완료'). 비어 있으면 '전체'.
+  void applySelectedCategories(Set<JobCategory> categories) {
+    if (_disposed) return;
+    final ordered = JobCategory.values.where(categories.contains).toSet();
+    if (!setEquals(ordered, state.selectedCategories)) {
+      state = state.copyWith(selectedCategories: ordered);
+      _fetchPopularPostings();
+    } else if (state.popularError) {
+      // 같은 직군을 다시 적용해도 오류 화면이면 다시 불러온다.
+      _fetchPopularPostings();
+    }
+    if (ordered.isNotEmpty) {
+      final labels = ordered.map((c) => c.label).join(', ');
+      showHapHapToast(
+        HapHapToastVisuals(message: '$labels 직군의 공고를 볼 수 있어요', isAlarm: false),
+      );
+    }
   }
 
   /// Android는 `ON_RESUME`마다 호출한다 — 화면 복귀/앱 복귀 시 갱신.

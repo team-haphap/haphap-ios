@@ -8,6 +8,7 @@ import 'package:haphap_ios/data/model/home/my_application_card_model.dart';
 import 'package:haphap_ios/data/model/home/popular_job_card_model.dart';
 import 'package:haphap_ios/data/model/home/recent_job_card_model.dart';
 import 'package:haphap_ios/data/repository/api/home/home_repository.dart';
+import 'package:haphap_ios/domain/entity/home/job_category.dart';
 import 'package:haphap_ios/presentation/home/home_notifier.dart';
 import 'package:haphap_ios/presentation/home/home_riverpod.dart';
 
@@ -131,32 +132,38 @@ void main() {
     await flush();
     expect(container.read(homeProvider).myApplicationCardList, isEmpty);
   });
-  test('cache survives without listeners and category resets on reentry', () async {
-    final initial = notifier.refreshUserSections();
-    repository.applications[0].complete(const Ok([card]));
-    await initial;
-    notifier.updateSelectedChips('기획');
-    // No NavigationPage listener is needed to retain the session cache.
-    final unobserved = ProviderContainer(
-      overrides: [homeRepositoryProvider.overrideWithValue(repository)],
-    );
-    addTearDown(unobserved.dispose);
-    final cached = unobserved.read(homeProvider.notifier);
-    await flush();
-    await flush();
-    expect(identical(unobserved.read(homeProvider.notifier), cached), isTrue);
-    notifier.resetCategoriesOnEntry();
-    expect(container.read(homeProvider).selectedCategories, isEmpty);
-    expect(container.read(homeProvider).myApplicationCardList, [card]);
-    expect(container.read(homeProvider).popularLoading, isTrue);
-  });
+  test(
+    'cache survives without listeners and category is kept on reentry',
+    () async {
+      final initial = notifier.refreshUserSections();
+      repository.applications[0].complete(const Ok([card]));
+      await initial;
+      notifier.updateSelectedChips('기획');
+      // No NavigationPage listener is needed to retain the session cache.
+      final unobserved = ProviderContainer(
+        overrides: [homeRepositoryProvider.overrideWithValue(repository)],
+      );
+      addTearDown(unobserved.dispose);
+      final cached = unobserved.read(homeProvider.notifier);
+      await flush();
+      await flush();
+      expect(identical(unobserved.read(homeProvider.notifier), cached), isTrue);
+      final requests = repository.popular.length;
+      notifier.onHomeEntry();
+      expect(container.read(homeProvider).selectedCategories, {
+        JobCategory.planning,
+      });
+      expect(container.read(homeProvider).myApplicationCardList, [card]);
+      expect(repository.popular, hasLength(requests));
+    },
+  );
 
   test('re-entry refetches popular postings left in error state', () async {
     repository.popular[0].complete(Err(Exception('offline')));
     await flush();
     expect(container.read(homeProvider).popularError, isTrue);
 
-    notifier.resetCategoriesOnEntry();
+    notifier.onHomeEntry();
     expect(repository.popular, hasLength(2));
     repository.popular[1].complete(const Ok([]));
     await flush();
@@ -168,8 +175,47 @@ void main() {
     repository.popular[0].complete(const Ok([]));
     await flush();
 
-    notifier.resetCategoriesOnEntry();
+    notifier.onHomeEntry();
 
     expect(repository.popular, hasLength(1));
   });
+
+  test('같은 직군을 다시 적용해도 오류 상태면 다시 불러온다', () async {
+    notifier.applySelectedCategories({JobCategory.planning});
+    repository.popular[1].complete(Err(Exception('offline')));
+    await flush();
+    expect(container.read(homeProvider).popularError, isTrue);
+    notifier.applySelectedCategories({JobCategory.planning});
+    expect(repository.popular.length, 3);
+    repository.popular[2].complete(const Ok([]));
+    await flush();
+    expect(container.read(homeProvider).popularError, isFalse);
+  });
+
+  test('홈 재진입 갱신은 보이던 인기 목록을 지우지 않고 바꾼다', () async {
+    repository.popular[0].complete(const Ok([popularCard]));
+    await flush();
+    notifier.refreshPopularPostings();
+    expect(container.read(homeProvider).popularLoading, isFalse);
+    expect(container.read(homeProvider).popularJobCardList, [popularCard]);
+    repository.popular[1].complete(Err(Exception('offline')));
+    await flush();
+    expect(container.read(homeProvider).popularError, isFalse);
+    expect(container.read(homeProvider).popularJobCardList, [popularCard]);
+  });
+
+  test('첫 로딩 중에는 재진입 갱신이 요청을 겹쳐 보내지 않는다', () async {
+    notifier.refreshPopularPostings();
+    expect(repository.popular.length, 1);
+  });
 }
+
+const popularCard = PopularJobCardModel(
+  id: 9,
+  logoImageUrl: '',
+  companyName: '카카오',
+  title: '공고',
+  category: '기획',
+  nextStage: '서류',
+  dDayLabel: 'D-2',
+);

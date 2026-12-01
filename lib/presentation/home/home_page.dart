@@ -12,6 +12,7 @@ import '../search/search_page.dart';
 import 'home_riverpod.dart';
 import 'widgets/home_banner_section.dart';
 import 'widgets/home_my_application_section.dart';
+import 'widgets/home_job_filter_bottom_sheet.dart';
 import 'widgets/home_popular_job_section.dart';
 import 'widgets/home_recent_job_section.dart';
 import 'widgets/home_top_bar.dart';
@@ -35,7 +36,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     _lifecycleListener = AppLifecycleListener(onResume: _refreshUserSections);
     Future.microtask(() {
       if (!mounted) return;
-      ref.read(homeProvider.notifier).resetCategoriesOnEntry();
+      ref.read(homeProvider.notifier).onHomeEntry();
       _refreshUserSections();
     });
   }
@@ -48,11 +49,22 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   void _refreshUserSections() {
     if (!mounted) return;
-    ref.read(homeProvider.notifier).refreshUserSections();
+    final notifier = ref.read(homeProvider.notifier);
+    notifier.refreshUserSections();
+    notifier.refreshPopularPostings();
   }
 
+  /// 화면설계서 3-6·4-4·5-4 — 카드를 여러 번 눌러도 처음 누른 공고만 연다.
+  bool _navigating = false;
+
   Future<void> _push(Widget page) async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    if (_navigating) return;
+    _navigating = true;
+    try {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    } finally {
+      _navigating = false;
+    }
     _refreshUserSections();
   }
 
@@ -128,6 +140,15 @@ class _HomePageState extends ConsumerState<HomePage> {
                   popularJobCardList: state.popularJobCardList,
                   selectedCategories: state.selectedCategories,
                   onFilterClick: notifier.updateSelectedChips,
+                  onFilterIconClick: () async {
+                    final picked = await showHomeJobFilterBottomSheet(
+                      context,
+                      initial: state.selectedCategories,
+                    );
+                    if (picked != null) {
+                      notifier.applySelectedCategories(picked);
+                    }
+                  },
                   onPopularCardClick: _navigateToJobDetail,
                 ),
                 // TODO: 추후 핸드오프 예정, 커뮤니티 화면으로 연결

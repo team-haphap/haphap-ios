@@ -11,14 +11,20 @@ class HapHapDeadlineChip extends StatelessWidget {
     super.key,
     required this.stage,
     required this.dDay,
+    this.singleLine = false,
   });
 
   final String stage;
   final String dDay;
 
+  /// 홈 카드(디자인 '모든 이 카드 글자수 고정') — 한 줄로 고정하고 전형명이
+  /// 길면 전형명 쪽만 말줄임한다. D-day("확인 중" 등)는 항상 보인다.
+  final bool singleLine;
+
   @override
   Widget build(BuildContext context) {
     final style = AppTextStyles.captionMedium10;
+    if (singleLine) return _buildSingleLine(style);
     final radius = (style.fontSize! * (style.height ?? 1.2)) / 2 + 2;
     // 한 문단으로 그려서 길면 단어 단위로 자연스럽게 줄바꿈되고(말줄임 없음,
     // QA 시트 '긴 전형명 두 줄 처리'), D-day는 '발표' 뒤에 붙어 쪼개지지 않는다.
@@ -47,4 +53,65 @@ class HapHapDeadlineChip extends StatelessWidget {
       ),
     );
   }
+
+  Widget _buildSingleLine(TextStyle style) {
+    // 전형 없이 라벨만 있으면(예: 마감) 라벨만 보여준다.
+    if (stage.isEmpty && dDay.isNotEmpty) {
+      return _pill(
+        Text(
+          dDay,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          softWrap: false,
+          style: style.copyWith(color: AppColors.gray700),
+        ),
+      );
+    }
+    final stageText = stage.isEmpty ? '발표' : '$stage 발표';
+    return LayoutBuilder(
+      builder: (context, constraints) => _pill(
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                dDay.isEmpty ? stageText : '$stageText ',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                softWrap: false,
+                style: style.copyWith(color: AppColors.gray600),
+              ),
+            ),
+            if (dDay.isNotEmpty) ...[
+              const SizedBox(width: 2),
+              // 라벨은 우선 보여주되, 비정상적으로 길어도 칩 밖으로 넘치지 않게.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth.isFinite
+                      ? (constraints.maxWidth - 14) * 0.7
+                      : double.infinity,
+                ),
+                child: Text(
+                  dDay,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  softWrap: false,
+                  style: style.copyWith(color: AppColors.gray700),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _pill(Widget child) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      color: AppColors.gray100,
+      borderRadius: BorderRadius.circular(100),
+    ),
+    child: child,
+  );
 }

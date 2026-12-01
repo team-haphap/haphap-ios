@@ -47,6 +47,7 @@ class HomeRecentJobSection extends StatelessWidget {
                       SizedBox(
                         width: 155,
                         child: HapHapCard(
+                          categoryOnImage: true,
                           type: CardType.big,
                           imageUrl: visible[i].logoImageUrl,
                           category: visible[i].category,
