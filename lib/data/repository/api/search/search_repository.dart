@@ -1,6 +1,6 @@
 import '../../../../core/util/result.dart';
 import '../../../model/search/recent_search_item_model.dart';
-import '../../../model/search/search_popular_item_model.dart';
+import '../../../model/search/popular_keyword_item_model.dart';
 import '../../../model/search/search_result_item_model.dart';
 import '../../../model/search/searching_model.dart';
 
@@ -12,7 +12,11 @@ abstract class SearchRepository {
 
   Future<Result<void>> deleteRecentSearchItem(int id);
 
-  Future<Result<List<SearchPopularItemModel>>> getPopularList();
+  /// 인기 실시간 검색어(순위순, 최대 10개).
+  Future<Result<List<PopularKeywordItemModel>>> getPopularKeywordList();
+
+  /// 검색 실행 집계.
+  Future<Result<void>> postSearchExecution(String keyword);
 
   Future<Result<SearchingModel>> getSearchingList(String? q);
 

@@ -3,7 +3,7 @@ import '../../../../core/util/run_catching.dart';
 import '../../../local/datasource/api/local_search_data_source.dart';
 import '../../../mapper/search/search_mapper.dart';
 import '../../../model/search/recent_search_item_model.dart';
-import '../../../model/search/search_popular_item_model.dart';
+import '../../../model/search/popular_keyword_item_model.dart';
 import '../../../model/search/search_result_item_model.dart';
 import '../../../model/search/searching_model.dart';
 import '../../../remote/datasource/api/search/search_data_source.dart';
@@ -36,11 +36,18 @@ class SearchRepositoryImpl implements SearchRepository {
   }
 
   @override
-  Future<Result<List<SearchPopularItemModel>>> getPopularList() {
+  Future<Result<List<PopularKeywordItemModel>>> getPopularKeywordList() {
     return runCatchingAsync(() async {
-      final response = await _remoteDataSource.getPopularList();
+      final response = await _remoteDataSource.getPopularKeywordList();
       return response.checkData().toModel();
     });
+  }
+
+  @override
+  Future<Result<void>> postSearchExecution(String keyword) {
+    return runCatchingAsync(
+      () => _remoteDataSource.postSearchExecution(keyword),
+    );
   }
 
   @override

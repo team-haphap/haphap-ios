@@ -10,7 +10,7 @@ import 'package:haphap_ios/core/widgets/card/haphap_list_card.dart';
 import 'package:haphap_ios/data/mapper/search/search_mapper.dart';
 import 'package:haphap_ios/data/model/joblist/job_list_item_model.dart';
 import 'package:haphap_ios/data/model/search/recent_search_item_model.dart';
-import 'package:haphap_ios/data/model/search/search_popular_item_model.dart';
+import 'package:haphap_ios/data/model/search/popular_keyword_item_model.dart';
 import 'package:haphap_ios/data/model/search/search_result_item_model.dart';
 import 'package:haphap_ios/data/model/search/searching_model.dart';
 import 'package:haphap_ios/data/remote/dto/search/search_result_list_response_dto.dart';
@@ -30,7 +30,10 @@ JobListItemModel _item(int id, {String dDay = 'D-1'}) => JobListItemModel(
 );
 
 class _Repo implements SearchRepository {
-  final requests = <({List<String>? category, int? page})>[];
+  final requests = <({String? q, List<String>? category, int? page})>[];
+  final executions = <String>[];
+  final saved = <String>[];
+  Result<List<PopularKeywordItemModel>> popular = const Ok([]);
   final responses = <Completer<Result<SearchResultPageModel>>>[];
 
   @override
@@ -40,23 +43,30 @@ class _Repo implements SearchRepository {
     int? page,
     int? size,
   }) {
-    requests.add((category: category, page: page));
+    requests.add((q: q, category: category, page: page));
     final c = Completer<Result<SearchResultPageModel>>();
     responses.add(c);
     return c.future;
   }
 
   @override
-  Future<Result<void>> saveRecentSearchItem(String searchText) async =>
-      const Ok(null);
+  Future<Result<void>> saveRecentSearchItem(String searchText) async {
+    saved.add(searchText);
+    return const Ok(null);
+  }
   @override
   Future<Result<List<RecentSearchItemModel>>> getRecentSearchItem() async =>
       const Ok([]);
   @override
   Future<Result<void>> deleteRecentSearchItem(int id) async => const Ok(null);
   @override
-  Future<Result<List<SearchPopularItemModel>>> getPopularList() async =>
-      const Ok([]);
+  Future<Result<List<PopularKeywordItemModel>>> getPopularKeywordList() async =>
+      popular;
+  @override
+  Future<Result<void>> postSearchExecution(String keyword) async {
+    executions.add(keyword);
+    return const Ok(null);
+  }
   @override
   Future<Result<SearchingModel>> getSearchingList(String? q) async =>
       const Ok(SearchingModel(relatedPostings: [], relatedKeywords: []));

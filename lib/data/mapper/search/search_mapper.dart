@@ -5,10 +5,10 @@ import '../../model/search/range_model.dart';
 import '../../model/search/recent_search_item_model.dart';
 import '../../model/search/related_keyword_item_model.dart';
 import '../../model/search/search_auto_complete_item_model.dart';
-import '../../model/search/search_popular_item_model.dart';
+import '../../model/search/popular_keyword_item_model.dart';
 import '../../model/search/search_result_item_model.dart';
 import '../../model/search/searching_model.dart';
-import '../../remote/dto/search/popular_list_response_dto.dart';
+import '../../remote/dto/search/popular_keyword_list_response_dto.dart';
 import '../../remote/dto/search/search_result_list_response_dto.dart';
 import '../../remote/dto/search/searching_list_response_dto.dart';
 
@@ -22,21 +22,15 @@ extension RecentSearchEntityMapper on RecentSearchEntity {
   }
 }
 
-extension PopularItemDtoMapper on PopularItemDto {
-  SearchPopularItemModel toModel() => SearchPopularItemModel(
-    id: id,
-    imageUrl: imageUrl,
-    category: category,
-    nextStage: nextStage ?? '',
-    dDay: daysUntilNextStage,
-    title: title,
-    companyName: companyName,
-  );
-}
-
-extension PopularListResponseDtoMapper on PopularListResponseDto {
-  List<SearchPopularItemModel> toModel() =>
-      postings.map((e) => e.toModel()).toList();
+extension PopularKeywordListResponseDtoMapper on PopularKeywordListResponseDto {
+  /// 순위순, 화면설계서대로 최대 10개.
+  List<PopularKeywordItemModel> toModel() {
+    final sorted = [...keywords]..sort((x, y) => x.rank.compareTo(y.rank));
+    return [
+      for (final k in sorted.take(10))
+        PopularKeywordItemModel(rank: k.rank, keyword: k.keyword),
+    ];
+  }
 }
 
 extension SearchResultItemDtoMapper on SearchResultItemDto {
@@ -71,7 +65,7 @@ extension HighlightRangeDtoMapper on HighlightRangeDto {
 extension AutoCompleteShortcutDtoMapper on AutoCompleteShortcutDto {
   SearchAutoCompleteItemModel toModel() => SearchAutoCompleteItemModel(
     id: postingId,
-    imageUrl: imageUrl,
+    imageUrl: imageUrl ?? '',
     text: name,
     highlightLength: highlightRanges.isEmpty
         ? const RangeModel(start: 0, end: 0)
@@ -91,7 +85,8 @@ extension RelatedKeywordDtoMapper on RelatedKeywordDto {
 
 extension SearchingListResponseDtoMapper on SearchingListResponseDto {
   SearchingModel toModel() => SearchingModel(
-    relatedPostings: relatedPostings.map((e) => e.toModel()).toList(),
-    relatedKeywords: relatedKeywords.map((e) => e.toModel()).toList(),
+    // 화면설계서: 공고 바로가기 최대 5개, 관련 검색어 최대 10개.
+    relatedPostings: relatedPostings.take(5).map((e) => e.toModel()).toList(),
+    relatedKeywords: relatedKeywords.take(10).map((e) => e.toModel()).toList(),
   );
 }

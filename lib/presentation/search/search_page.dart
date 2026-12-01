@@ -65,27 +65,33 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     });
   }
 
-  Future<void> _onSearch() async {
-    final accepted = await ref
-        .read(searchProvider.notifier)
-        .onSearchSubmit(_controller.text);
-    if (!accepted) {
+  /// 검색 실행(직접 입력·최근·인기·관련 공통). 앞뒤 공백을 뺀 검색어를
+  /// 검색창에 넣고, 대기 중인 자동완성 요청은 취소한다.
+  void _runSearch(String text, {required bool saveRecent}) {
+    final keyword = text.trim();
+    if (keyword.isEmpty) {
+      // 화면설계서 1-5: 검색·저장·집계 없이 토스트만(3초).
       showHapHapToast(
         const HapHapToastVisuals(message: '검색어를 입력하세요', isAlarm: false),
       );
+      return;
     }
+    if (_controller.text != keyword) {
+      _controller.value = TextEditingValue(
+        text: keyword,
+        selection: TextSelection.collapsed(offset: keyword.length),
+      );
+    }
+    _debounce?.cancel();
+    _lastQueriedText = keyword;
+    FocusScope.of(context).unfocus();
+    ref.read(searchProvider.notifier).search(keyword, saveRecent: saveRecent);
   }
 
   void _openJobDetail(int postingId) {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => JobDetailPage(postingId: postingId)),
     );
-  }
-
-  void _selectKeyword(String keyword) {
-    _controller.text = keyword;
-    FocusScope.of(context).unfocus();
-    ref.read(searchProvider.notifier).onKeywordSelected(keyword);
   }
 
   @override
@@ -126,8 +132,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                       child: HapHapSearchTextField(
                         controller: _controller,
                         focusNode: _focusNode,
-                        placeholder: '공고명을 검색해보세요!',
-                        onSearch: _onSearch,
+                        // 화면설계서 1-1·1-2: 진입 시 플레이스홀더 없이 커서만,
+                        // 지운 뒤에도 다시 보이지 않는다.
+                        placeholder: '',
+                        onSearch: () =>
+                            _runSearch(_controller.text, saveRecent: true),
                       ),
                     ),
                   ],
@@ -138,18 +147,20 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 child: switch (state.section) {
                   SearchSection.defaultSection => SearchDefaultSection(
                     recentSearchUiState: state.recentSearchListUiState,
-                    popularSearchUiState: state.trendJobListUiState,
                     recentSearchList: state.recentSearchList,
-                    trendJobList: state.trendJobList,
-                    onRecentItemClick: _selectKeyword,
+                    popularKeywordList: state.popularKeywordList,
+                    showPopular: !state.hasInput,
+                    // 최근 검색어를 다시 고르면 날짜 갱신·맨 위로(3-1).
+                    onRecentItemClick: (k) => _runSearch(k, saveRecent: true),
                     onDeleteClick: notifier.deleteRecentSearchItem,
-                    onCardClick: _openJobDetail,
+                    // 인기·관련 검색어는 최근 검색어에 저장하지 않는다(3-1).
+                    onPopularItemClick: (k) => _runSearch(k, saveRecent: false),
                   ),
                   SearchSection.searching => SearchingSection(
                     searchAutoCompleteList: state.searchAutoCompleteList,
                     relatedKeywordList: state.relatedKeywordList,
                     onAutoCompleteItemClick: _openJobDetail,
-                    onRelatedItemClick: _selectKeyword,
+                    onRelatedItemClick: (k) => _runSearch(k, saveRecent: false),
                   ),
                   SearchSection.result => SearchResultSection(
                     searchResultUiState: state.searchResultListUiState,

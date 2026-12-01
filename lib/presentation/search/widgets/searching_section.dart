@@ -26,44 +26,41 @@ class SearchingSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.only(top: 12),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.only(top: 12, bottom: 12),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final item in searchAutoCompleteList)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _AutoCompleteItem(
-                    item: item,
-                    onTap: () => onAutoCompleteItemClick(item.id),
-                  ),
-                  const Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: AppColors.gray100,
-                  ),
-                  const SizedBox(height: 8),
-                ],
-              ),
-            const SizedBox(height: 16),
-            Text(
-              '관련 검색어',
-              style: AppTextStyles.captionMedium12.copyWith(
-                color: AppColors.gray400,
-              ),
-            ),
-            const SizedBox(height: 8),
-            for (final item in relatedKeywordList)
+            // 디자인: 한 줄 44, 줄 사이 8.
+            for (final (i, item) in searchAutoCompleteList.indexed)
               Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _RelatedKeywordItem(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+                child: _AutoCompleteItem(
                   item: item,
-                  onTap: () => onRelatedItemClick(item.text),
+                  onTap: () => onAutoCompleteItemClick(item.id),
                 ),
               ),
+            // 공고 바로가기는 일치하는 공고가 있을 때만, 관련 검색어도 있을 때만.
+            if (relatedKeywordList.isNotEmpty) ...[
+              if (searchAutoCompleteList.isNotEmpty) const SizedBox(height: 24),
+              Text(
+                '관련 검색어',
+                style: AppTextStyles.captionMedium12.copyWith(
+                  color: AppColors.gray400,
+                ),
+              ),
+              const SizedBox(height: 8),
+              for (final (i, item) in relatedKeywordList.indexed)
+                Padding(
+                  padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
+                  child: _RelatedKeywordItem(
+                    item: item,
+                    onTap: () => onRelatedItemClick(item.text),
+                  ),
+                ),
+            ],
           ],
         ),
       ),
@@ -82,53 +79,62 @@ class _AutoCompleteItem extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 7, bottom: 7, right: 7),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border.all(color: AppColors.gray100, width: 1),
+      // 디자인: 위아래 4 + 높이 36(바로가기 영역) = 44. 밑줄은 높이에 더하지 않는다.
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        foregroundDecoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: AppColors.gray100)),
+        ),
+        child: SizedBox(
+          height: 36,
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: Container(
+                  foregroundDecoration: BoxDecoration(
+                    border: Border.all(color: AppColors.gray100, width: 1),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  color: AppColors.white,
+                  child: UrlImage(
+                    url: item.imageUrl,
+                    width: 30,
+                    height: 30,
+                    fit: BoxFit.cover,
+                  ),
                 ),
-                child: UrlImage(
-                  url: item.imageUrl,
-                  width: 30,
-                  height: 30,
-                  fit: BoxFit.cover,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: HighlightedText(
+                  text: item.text,
+                  highlightLength: item.highlightLength,
+                  style: AppTextStyles.bodySemiBold14,
+                  baseColor: AppColors.gray700,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: HighlightedText(
-                text: item.text,
-                highlightLength: item.highlightLength,
-                style: AppTextStyles.bodySemiBold14,
-                baseColor: AppColors.gray700,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              const SizedBox(width: 4),
+              Text(
+                '바로가기',
+                style: AppTextStyles.captionRegular12.copyWith(
+                  color: AppColors.gray600,
+                ),
               ),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              '바로가기',
-              style: AppTextStyles.captionRegular12.copyWith(
-                color: AppColors.gray600,
+              const SizedBox(width: 2),
+              SvgPicture.asset(
+                'assets/icons/common/icn_arrow_right_20.svg',
+                width: 20,
+                height: 20,
+                colorFilter: const ColorFilter.mode(
+                  AppColors.gray500,
+                  BlendMode.srcIn,
+                ),
               ),
-            ),
-            const SizedBox(width: 2),
-            SvgPicture.asset(
-              'assets/icons/common/icn_arrow_right_20.svg',
-              width: 20,
-              height: 20,
-              colorFilter: const ColorFilter.mode(
-                AppColors.gray500,
-                BlendMode.srcIn,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
