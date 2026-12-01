@@ -21,7 +21,8 @@ class SignupCompletePage extends StatelessWidget {
       backgroundColor: AppColors.white,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 43, 20, 0),
+          // iOS 디자인 '로그인 완료 화면': 상태바(46) 아래 34에 제목(위 80).
+          padding: const EdgeInsets.fromLTRB(20, 34, 20, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -38,12 +39,13 @@ class SignupCompletePage extends StatelessWidget {
                   color: AppColors.gray500,
                 ),
               ),
-              const Spacer(flex: 188),
+              // 디자인: 문구 아래 ~189 → 로고(위 327) → 타이포 → ~266 → 버튼.
+              const Spacer(flex: 189),
               Center(
                 child: Image.asset(
                   'assets/images/logo_img.png',
-                  width: 64,
-                  height: 68,
+                  width: 48,
+                  height: 48,
                 ),
               ),
               const SizedBox(height: 16),
@@ -51,10 +53,10 @@ class SignupCompletePage extends StatelessWidget {
                 child: Image.asset(
                   'assets/images/typo_logo.png',
                   width: 191,
-                  height: 29,
+                  height: 30,
                 ),
               ),
-              const Spacer(flex: 265),
+              const Spacer(flex: 266),
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: HapHapBasicButton(

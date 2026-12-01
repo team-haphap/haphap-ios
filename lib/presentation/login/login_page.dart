@@ -105,18 +105,32 @@ class _LoginContent extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          const Spacer(),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Image.asset('assets/images/logo_img.png', width: 48, height: 48),
-              const SizedBox(width: 16),
-              Image.asset(
-                'assets/images/typo_logo.png',
-                width: 206,
-                height: 34,
-              ),
-            ],
+          // iOS 디자인 '회원가입 및 로그인 화면_애플': 상태바 아래 253 → 로고 →
+          // 199 → 안내 문구. 화면 높이에 따라 같은 비율로 나눈다.
+          const Spacer(flex: 253),
+          // service_logo 269×50 — 로고 48×48, 16 띄우고 타이포 206×34(위 9).
+          SizedBox(
+            height: 50,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Image.asset(
+                  'assets/images/logo_img.png',
+                  width: 48,
+                  height: 48,
+                ),
+                const SizedBox(width: 16),
+                Padding(
+                  padding: const EdgeInsets.only(top: 9),
+                  child: Image.asset(
+                    'assets/images/typo_logo.png',
+                    width: 206,
+                    height: 34,
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 20),
           Text(
@@ -125,8 +139,8 @@ class _LoginContent extends StatelessWidget {
               color: AppColors.gray400,
             ),
           ),
-          const Spacer(),
-          // iOS 디자인: 안내 문구 → 16 → (위아래 10 패딩) 카카오 · 10 · 애플 버튼.
+          const Spacer(flex: 199),
+          // iOS 디자인: 안내 문구 → 16 → (위아래 10 패딩) 카카오 · 16 · 애플 버튼.
           Text(
             '회원 서비스 이용을 위해 로그인해주세요.',
             style: AppTextStyles.captionRegular10.copyWith(
@@ -138,7 +152,7 @@ class _LoginContent extends StatelessWidget {
             child: Column(
               children: [
                 KakaoLoginButton(onPressed: onKakaoLoginClick),
-                const SizedBox(height: 10),
+                const SizedBox(height: 16),
                 AppleLoginButton(onPressed: onAppleLoginClick),
               ],
             ),

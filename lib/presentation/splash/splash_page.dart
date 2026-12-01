@@ -24,21 +24,26 @@ class SplashPage extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.white,
+      // iOS 디자인 '스플래시'(360×780): 문구 아래 끝이 화면 맨 아래에서 44,
+      // 로고는 상태바 아래 ~ 타이포 위 공간을 249:258로 나눈 자리(위 295).
+      // 네이티브 LaunchScreen.storyboard도 같은 값으로 맞춰 두었다.
       body: SafeArea(
+        bottom: false,
         child: Padding(
-          padding: const EdgeInsets.only(bottom: 28),
+          padding: const EdgeInsets.only(bottom: 44),
           child: SizedBox(
             width: double.infinity,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                const Spacer(),
+                const Spacer(flex: 249),
+                // iOS 디자인 '스플래시' logo_img 121×129 (원본 360×384 비율).
                 Image.asset(
                   'assets/images/logo_img.png',
-                  width: 120,
-                  height: 121,
+                  width: 121,
+                  height: 129,
                 ),
-                const Spacer(),
+                const Spacer(flex: 258),
                 Image.asset(
                   'assets/images/typo_logo.png',
                   width: 144,
