@@ -66,17 +66,16 @@ class HapHapCard extends StatelessWidget {
                   // Android Row 기본값(Top)처럼 칩이 줄바꿈돼도 위쪽에 맞춘다.
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // 카테고리 칩은 쪼개지지 않게 원래 폭을 쓰고(Android Row와
+                    // 같이 먼저 자리 잡음), D-day 칩이 남은 폭 안에서 줄바꿈된다.
                     if (category.trim().isNotEmpty)
-                      Flexible(
-                        child: HapHapStatusChip(
-                          text: category,
-                          type: StatusChipType.category,
-                        ),
+                      HapHapStatusChip(
+                        text: category,
+                        type: StatusChipType.category,
                       ),
                     const SizedBox(width: 4),
                     if (stage.trim().isNotEmpty || dDay.trim().isNotEmpty)
                       Flexible(
-                        flex: 3,
                         child: HapHapDeadlineChip(stage: stage, dDay: dDay),
                       ),
                   ],

@@ -1,3 +1,4 @@
+import '../../../core/util/keep_words.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -64,7 +65,8 @@ class JobStepReportItem extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          content,
+                          // 단어 중간에서 줄이 바뀌지 않게 한다('공 / 유했어요' 방지).
+                          keepWords(content),
                           style: AppTextStyles.captionRegular11.copyWith(
                             color: AppColors.gray600,
                           ),

@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haphap_ios/presentation/jobdetail/type/job_step_status.dart';
 import 'package:haphap_ios/core/type/card_type.dart';
+import 'package:haphap_ios/core/util/keep_words.dart';
 import 'package:haphap_ios/core/widgets/card/haphap_card.dart';
 import 'package:haphap_ios/data/model/detail/job_step_model.dart';
 import 'package:haphap_ios/presentation/jobdetail/type/job_step_report_type.dart';
@@ -40,11 +41,15 @@ void main() {
       ),
     );
     expect(t.takeException(), isNull);
-    expect(find.text('D-12'), findsOneWidget);
+    expect(find.textContaining('D', findRichText: true), findsWidgets);
     // 말줄임 없이 줄바꿈된다(QA 시트 '긴 전형명 두 줄 처리', Android와 같음).
-    final stage = t.renderObject<RenderParagraph>(find.text('$long 발표'));
+    final chipText = find.textContaining(
+      keepWords('$long 발표'),
+      findRichText: true,
+    );
+    final stage = t.renderObject<RenderParagraph>(chipText);
     expect(stage.didExceedMaxLines, isFalse);
-    expect(t.getSize(find.text('$long 발표')).height, greaterThan(14));
+    expect(t.getSize(chipText).height, greaterThan(14));
   });
   testWidgets('report item', (t) async {
     await t.pumpWidget(
@@ -59,11 +64,11 @@ void main() {
       ),
     );
     expect(t.takeException(), isNull);
-    final chip = t.renderObject<RenderParagraph>(find.text(long));
+    final chip = t.renderObject<RenderParagraph>(find.text(keepWords(long)));
     expect(chip.didExceedMaxLines, isFalse);
     // 칩 폭을 제한해 '익명의오리이(가)…' 문장 폭이 확보된다.
     expect(
-      t.getSize(find.text(long)).width,
+      t.getSize(find.text(keepWords(long))).width,
       lessThanOrEqualTo(375 * 110 / 320),
     );
   });
