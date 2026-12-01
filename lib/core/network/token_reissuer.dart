@@ -15,6 +15,10 @@ enum ReissueOutcome {
 
   /// 네트워크 오류·5xx 등으로 결과를 알 수 없다. 토큰은 그대로 둔다.
   unknown,
+
+  /// 기다리는 사이 로그아웃·재로그인으로 토큰이 바뀌었다. 이 결과는 버렸고
+  /// 지금 세션(새 토큰)은 건드리지 않았다 — 세션 만료 알림을 보내면 안 된다.
+  superseded,
 }
 
 /// 토큰 재발급을 한 곳에서만 실행한다.
@@ -45,7 +49,8 @@ class TokenReissuer {
   Future<ReissueOutcome> _runUnsafe() async {
     final refreshToken = await _tokens.getRefreshToken();
     if (refreshToken == null || refreshToken.isEmpty) {
-      await _tokens.clearTokens();
+      // 지울 세션이 없다. 여기서 clearTokens를 부르면 그 사이 저장된 새 로그인을
+      // 지울 수 있으므로 결과만 돌려준다.
       return ReissueOutcome.expired;
     }
 
@@ -59,10 +64,9 @@ class TokenReissuer {
       newRefreshToken = data.refreshToken;
     } on DioException catch (e) {
       if (e.response?.statusCode == _httpUnauthorized) {
-        if (await _tokens.getRefreshToken() == refreshToken) {
-          await _tokens.clearTokens();
-        }
-        return ReissueOutcome.expired;
+        return await _tokens.clearTokensIf(refreshToken)
+            ? ReissueOutcome.expired
+            : ReissueOutcome.superseded;
       }
       debugPrint('token reissue failed (tokens kept): $e');
       return ReissueOutcome.unknown;
@@ -72,19 +76,18 @@ class TokenReissuer {
     }
 
     // 응답을 기다리는 사이 로그아웃·탈퇴·재로그인으로 토큰이 바뀌었으면
-    // 늦게 온 결과로 덮어쓰지 않는다(로그아웃한 계정이 되살아나는 것 방지).
-    if (await _tokens.getRefreshToken() != refreshToken) {
-      return ReissueOutcome.expired;
-    }
-
+    // 늦게 온 결과로 덮어쓰지 않는다(확인과 저장은 저장소에서 한 번에 처리).
     try {
-      await _tokens.setAccessToken(accessToken);
-      await _tokens.setRefreshToken(newRefreshToken);
-      return ReissueOutcome.success;
+      return await _tokens.replaceTokensIf(
+            refreshToken,
+            accessToken: accessToken,
+            refreshToken: newRefreshToken,
+          )
+          ? ReissueOutcome.success
+          : ReissueOutcome.superseded;
     } catch (e) {
-      // 둘 중 하나만 저장되면 새 AT + 회전 전 RT가 남는다 → 전부 지우고 재로그인.
+      // 저장이 일부만 됐으면 저장소가 두 토큰을 모두 지웠다 → 재로그인.
       debugPrint('token save failed after reissue: $e');
-      await _tokens.clearTokens();
       return ReissueOutcome.expired;
     }
   }

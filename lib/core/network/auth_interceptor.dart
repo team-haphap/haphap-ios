@@ -26,9 +26,13 @@ class AuthInterceptor extends Interceptor {
   ) async {
     if (!options.headers.containsKey('Authorization') &&
         !_unauthenticatedPaths.contains(options.path)) {
-      final accessToken = await _localTokenDataSource.getAccessToken();
-      if (accessToken != null && accessToken.isNotEmpty) {
-        options.headers['Authorization'] = 'Bearer $accessToken';
+      try {
+        final accessToken = await _localTokenDataSource.getAccessToken();
+        if (accessToken != null && accessToken.isNotEmpty) {
+          options.headers['Authorization'] = 'Bearer $accessToken';
+        }
+      } catch (_) {
+        // 저장소 읽기 오류로 요청이 멈추지 않게 토큰 없이 보낸다(서버가 401 처리).
       }
     }
     handler.next(options);

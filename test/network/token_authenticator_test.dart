@@ -19,6 +19,14 @@ class _EmptyTokens implements LocalTokenDataSource {
   Future<void> setRefreshToken(String r) async {}
   @override
   Future<void> clearTokens() async => cleared = true;
+  @override
+  Future<bool> replaceTokensIf(
+    String expectedRefreshToken, {
+    required String accessToken,
+    required String refreshToken,
+  }) async => false;
+  @override
+  Future<bool> clearTokensIf(String expectedRefreshToken) async => false;
 }
 
 class _Handler extends ErrorInterceptorHandler {
@@ -55,6 +63,13 @@ void main() {
     await sub.cancel();
   });
 
+  test('토큰 읽기 오류가 나도 요청은 멈추지 않고 진행된다', () async {
+    final options = RequestOptions(path: '/api/v1/home/my-applications');
+    final handler = _ReqHandler();
+    AuthInterceptor(_ThrowingTokens()).onRequest(options, handler);
+    await Future<void>.delayed(Duration.zero);
+    expect(handler.forwarded, isTrue);
+  });
   test('로그인 API에는 남아 있던 AT를 붙이지 않는다', () async {
     final interceptor = AuthInterceptor(_StaleTokens());
     for (final path in ['/api/v1/auth/kakao', '/api/v1/auth/apple']) {
@@ -81,6 +96,12 @@ class _StaleTokens extends _EmptyTokens {
 }
 
 class _ReqHandler extends RequestInterceptorHandler {
+  bool forwarded = false;
   @override
-  void next(RequestOptions requestOptions) {}
+  void next(RequestOptions requestOptions) => forwarded = true;
+}
+
+class _ThrowingTokens extends _EmptyTokens {
+  @override
+  Future<String?> getAccessToken() async => throw Exception('keychain locked');
 }

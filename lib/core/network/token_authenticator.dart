@@ -92,6 +92,9 @@ class TokenAuthenticator extends QueuedInterceptor {
       case ReissueOutcome.unknown:
         // 네트워크 오류, 5xx는 토큰 유지
         return handler.next(err);
+      case ReissueOutcome.superseded:
+        // 이미 다른 세션(재로그인 등)으로 바뀌었다 — 새 세션을 끊지 않는다.
+        return handler.next(err);
     }
   }
 

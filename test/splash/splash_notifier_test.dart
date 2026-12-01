@@ -42,6 +42,30 @@ class _Tokens implements LocalTokenDataSource {
     access = null;
     refresh = null;
   }
+
+  @override
+  Future<bool> replaceTokensIf(
+    String expectedRefreshToken, {
+    required String accessToken,
+    required String refreshToken,
+  }) async {
+    if (refresh != expectedRefreshToken) return false;
+    try {
+      await setAccessToken(accessToken);
+      await setRefreshToken(refreshToken);
+      return true;
+    } catch (_) {
+      await clearTokens();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<bool> clearTokensIf(String expectedRefreshToken) async {
+    if (refresh != expectedRefreshToken) return false;
+    await clearTokens();
+    return true;
+  }
 }
 
 class _Auth extends AuthService {
@@ -151,9 +175,19 @@ void main() {
     final t = _Tokens(jwt(past), 'r');
     final auth = _SlowAuth(() => t.clearTokens());
     final outcome = await TokenReissuer(t, auth).reissue();
-    expect(outcome, ReissueOutcome.expired);
+    expect(outcome, ReissueOutcome.superseded);
     expect(t.access, isNull);
     expect(t.refresh, isNull);
+  });
+  test('재발급 401 응답 전에 재로그인했으면 새 세션을 지우지 않는다', () async {
+    final t = _Tokens(jwt(past), 'old');
+    final auth = _SlowAuth(() async {
+      t.access = 'newLoginA';
+      t.refresh = 'newLoginR';
+    }, status: 401);
+    expect(await TokenReissuer(t, auth).reissue(), ReissueOutcome.superseded);
+    expect(t.refresh, 'newLoginR');
+    expect(t.cleared, isFalse);
   });
   test('저장소 오류가 나도 재발급은 예외 없이 결과를 돌려준다', () async {
     final outcome = await TokenReissuer(_BrokenTokens(), _Auth(null)).reissue();
@@ -163,7 +197,7 @@ void main() {
 
 /// 응답을 돌려주기 직전에 [beforeReply](예: 로그아웃)를 실행한다.
 class _SlowAuth extends _Auth {
-  _SlowAuth(this.beforeReply) : super(null);
+  _SlowAuth(this.beforeReply, {int? status}) : super(status);
   final Future<void> Function() beforeReply;
   @override
   Future<BaseResponse<ReissueResponseDto>> postReissue(
