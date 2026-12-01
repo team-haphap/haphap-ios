@@ -144,4 +144,38 @@ void main() {
     expect(results, everyElement(ReissueOutcome.success));
     expect(auth.calls, 1);
   });
+  test('AT 없이 RT만 있고 재발급 결과를 모르면 로그인', () async {
+    expect(await _run(_Tokens(null, 'r'), _Auth(-1)), isFalse);
+  });
+  test('재발급 응답 전에 로그아웃되면 늦은 결과로 토큰을 되살리지 않는다', () async {
+    final t = _Tokens(jwt(past), 'r');
+    final auth = _SlowAuth(() => t.clearTokens());
+    final outcome = await TokenReissuer(t, auth).reissue();
+    expect(outcome, ReissueOutcome.expired);
+    expect(t.access, isNull);
+    expect(t.refresh, isNull);
+  });
+  test('저장소 오류가 나도 재발급은 예외 없이 결과를 돌려준다', () async {
+    final outcome = await TokenReissuer(_BrokenTokens(), _Auth(null)).reissue();
+    expect(outcome, ReissueOutcome.unknown);
+  });
+}
+
+/// 응답을 돌려주기 직전에 [beforeReply](예: 로그아웃)를 실행한다.
+class _SlowAuth extends _Auth {
+  _SlowAuth(this.beforeReply) : super(null);
+  final Future<void> Function() beforeReply;
+  @override
+  Future<BaseResponse<ReissueResponseDto>> postReissue(
+    String refreshToken,
+  ) async {
+    await beforeReply();
+    return super.postReissue(refreshToken);
+  }
+}
+
+class _BrokenTokens extends _Tokens {
+  _BrokenTokens() : super(null, null);
+  @override
+  Future<String?> getRefreshToken() async => throw Exception('keychain locked');
 }

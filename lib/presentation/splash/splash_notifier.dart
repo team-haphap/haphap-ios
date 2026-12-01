@@ -69,8 +69,12 @@ class SplashNotifier extends AutoDisposeNotifier<SplashState> {
         !isJwtExpired(accessToken, DateTime.now())) {
       return true;
     }
+    final hasAccess = accessToken != null && accessToken.isNotEmpty;
     return switch (await ref.read(tokenReissuerProvider).reissue()) {
-      ReissueOutcome.success || ReissueOutcome.unknown => true,
+      ReissueOutcome.success => true,
+      // 결과를 모를 때는 기존 AT가 있어야 홈에서 이후 401 → 재발급으로 복구된다.
+      // AT가 없으면 복구 경로가 없으니 로그인으로 보낸다.
+      ReissueOutcome.unknown => hasAccess,
       ReissueOutcome.expired => false,
     };
   }

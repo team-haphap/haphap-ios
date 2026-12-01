@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haphap_ios/core/network/auth_interceptor.dart';
 import 'package:haphap_ios/core/network/session_expired_notifier.dart';
 import 'package:haphap_ios/core/network/token_authenticator.dart';
 import 'package:haphap_ios/core/network/token_reissuer.dart';
@@ -53,4 +54,33 @@ void main() {
     expect(tokens.cleared, isFalse);
     await sub.cancel();
   });
+
+  test('로그인 API에는 남아 있던 AT를 붙이지 않는다', () async {
+    final interceptor = AuthInterceptor(_StaleTokens());
+    for (final path in ['/api/v1/auth/kakao', '/api/v1/auth/apple']) {
+      final options = RequestOptions(path: path);
+      final handler = _ReqHandler();
+      interceptor.onRequest(options, handler);
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        options.headers.containsKey('Authorization'),
+        isFalse,
+        reason: path,
+      );
+    }
+    final other = RequestOptions(path: '/api/v1/home/my-applications');
+    interceptor.onRequest(other, _ReqHandler());
+    await Future<void>.delayed(Duration.zero);
+    expect(other.headers['Authorization'], 'Bearer stale');
+  });
+}
+
+class _StaleTokens extends _EmptyTokens {
+  @override
+  Future<String?> getAccessToken() async => 'stale';
+}
+
+class _ReqHandler extends RequestInterceptorHandler {
+  @override
+  void next(RequestOptions requestOptions) {}
 }

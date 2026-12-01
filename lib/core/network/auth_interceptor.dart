@@ -12,12 +12,20 @@ class AuthInterceptor extends Interceptor {
 
   final LocalTokenDataSource _localTokenDataSource;
 
+  /// 토큰 없이 호출하는 로그인 API — 남아 있던 AT가 붙어 401이 세션 만료로
+  /// 처리되면 로그인 화면이 재시작돼 실패 토스트 흐름이 끊긴다.
+  static const _unauthenticatedPaths = {
+    '/api/v1/auth/kakao',
+    '/api/v1/auth/apple',
+  };
+
   @override
   void onRequest(
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
-    if (!options.headers.containsKey('Authorization')) {
+    if (!options.headers.containsKey('Authorization') &&
+        !_unauthenticatedPaths.contains(options.path)) {
       final accessToken = await _localTokenDataSource.getAccessToken();
       if (accessToken != null && accessToken.isNotEmpty) {
         options.headers['Authorization'] = 'Bearer $accessToken';

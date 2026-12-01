@@ -34,6 +34,18 @@ class TokenAuthenticator extends QueuedInterceptor {
     DioException err,
     ErrorInterceptorHandler handler,
   ) async {
+    try {
+      await _handle401(err, handler);
+    } catch (_) {
+      // 토큰 저장소 오류 등으로 처리 중 예외가 나도 요청이 멈추지 않게 원래 오류로 끝낸다.
+      handler.next(err);
+    }
+  }
+
+  Future<void> _handle401(
+    DioException err,
+    ErrorInterceptorHandler handler,
+  ) async {
     final request = err.requestOptions;
     final retryCount = request.extra[_retryCountKey] as int? ?? 0;
     if (err.response?.statusCode != _httpUnauthorized ||

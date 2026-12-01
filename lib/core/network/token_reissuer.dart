@@ -33,6 +33,16 @@ class TokenReissuer {
       _inFlight ??= _run().whenComplete(() => _inFlight = null);
 
   Future<ReissueOutcome> _run() async {
+    try {
+      return await _runUnsafe();
+    } catch (e) {
+      // 저장소(Keychain) 오류 등 — 호출한 쪽(401 처리)이 멈추지 않게 결과로 돌려준다.
+      debugPrint('token reissue error: $e');
+      return ReissueOutcome.unknown;
+    }
+  }
+
+  Future<ReissueOutcome> _runUnsafe() async {
     final refreshToken = await _tokens.getRefreshToken();
     if (refreshToken == null || refreshToken.isEmpty) {
       await _tokens.clearTokens();
@@ -49,7 +59,9 @@ class TokenReissuer {
       newRefreshToken = data.refreshToken;
     } on DioException catch (e) {
       if (e.response?.statusCode == _httpUnauthorized) {
-        await _tokens.clearTokens();
+        if (await _tokens.getRefreshToken() == refreshToken) {
+          await _tokens.clearTokens();
+        }
         return ReissueOutcome.expired;
       }
       debugPrint('token reissue failed (tokens kept): $e');
@@ -57,6 +69,12 @@ class TokenReissuer {
     } catch (e) {
       debugPrint('token reissue failed (tokens kept): $e');
       return ReissueOutcome.unknown;
+    }
+
+    // 응답을 기다리는 사이 로그아웃·탈퇴·재로그인으로 토큰이 바뀌었으면
+    // 늦게 온 결과로 덮어쓰지 않는다(로그아웃한 계정이 되살아나는 것 방지).
+    if (await _tokens.getRefreshToken() != refreshToken) {
+      return ReissueOutcome.expired;
     }
 
     try {
