@@ -149,7 +149,7 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
   }
 
   /// 검색창의 검색(엔터/아이콘) 액션. 검색어가 비어있으면 false를 반환한다
-  /// (호출부에서 "검색어를 입력해주세요" 토스트를 띄우는 데 쓴다).
+  /// (호출부에서 "검색어를 입력하세요" 토스트(화면설계서)를 띄우는 데 쓴다).
   Future<bool> onSearchSubmit(String text) async {
     if (text.trim().isEmpty) return false;
 

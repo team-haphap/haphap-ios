@@ -71,7 +71,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         .onSearchSubmit(_controller.text);
     if (!accepted) {
       showHapHapToast(
-        const HapHapToastVisuals(message: '검색어를 입력해주세요', isAlarm: false),
+        const HapHapToastVisuals(message: '검색어를 입력하세요', isAlarm: false),
       );
     }
   }
