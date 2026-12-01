@@ -67,9 +67,7 @@ extension AutoCompleteShortcutDtoMapper on AutoCompleteShortcutDto {
     id: postingId,
     imageUrl: imageUrl ?? '',
     text: name,
-    highlightLength: highlightRanges.isEmpty
-        ? const RangeModel(start: 0, end: 0)
-        : highlightRanges.first.toModel(),
+    highlights: highlightRanges.map((e) => e.toModel()).toList(),
   );
 }
 
@@ -77,9 +75,7 @@ extension RelatedKeywordDtoMapper on RelatedKeywordDto {
   RelatedKeywordItemModel toModel() => RelatedKeywordItemModel(
     id: keywordId,
     text: name,
-    highlightLength: highlightRanges.isEmpty
-        ? const RangeModel(start: 0, end: 0)
-        : highlightRanges.first.toModel(),
+    highlights: highlightRanges.map((e) => e.toModel()).toList(),
   );
 }
 

@@ -5,10 +5,12 @@ class RelatedKeywordItemModel {
   const RelatedKeywordItemModel({
     required this.id,
     required this.text,
-    required this.highlightLength,
+    required this.highlights,
   });
 
   final int id;
   final String text;
-  final RangeModel highlightLength;
+
+  /// 파랗게 강조할 구간들(서버 highlightRanges 전체).
+  final List<RangeModel> highlights;
 }

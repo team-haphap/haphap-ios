@@ -59,7 +59,10 @@ class SearchResultItemDto {
 
 /// 공고 한 건이 깨져 있어도(id 없음, 형식 다름) 그 건만 빼고 나머지는 보여준다.
 List<SearchResultItemDto> _parsePostings(Object? raw) {
-  final list = raw is List ? raw : const [];
+  // 목록 자체가 없거나 형식이 다르면 '0건'이 아니라 실패로 본다
+  // (0건으로 보이면 빈 화면이 뜨고 집계까지 된다).
+  if (raw is! List) throw const FormatException('postings가 목록이 아님');
+  final list = raw;
   final result = <SearchResultItemDto>[];
   for (final e in list) {
     try {

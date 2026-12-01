@@ -4,10 +4,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haphap_ios/core/constants/app_colors.dart';
 import 'package:haphap_ios/core/state/ui_state.dart';
 import 'package:haphap_ios/core/util/result.dart';
+import 'package:haphap_ios/data/local/datasource/impl/local_search_data_source_impl.dart';
 import 'package:haphap_ios/data/mapper/search/search_mapper.dart';
 import 'package:haphap_ios/data/model/search/popular_keyword_item_model.dart';
 import 'package:haphap_ios/data/model/search/range_model.dart';
@@ -17,11 +19,13 @@ import 'package:haphap_ios/data/model/search/search_auto_complete_item_model.dar
 import 'package:haphap_ios/data/model/search/search_result_item_model.dart';
 import 'package:haphap_ios/data/model/search/searching_model.dart';
 import 'package:haphap_ios/data/remote/dto/search/popular_keyword_list_response_dto.dart';
+import 'package:haphap_ios/data/remote/dto/search/search_result_list_response_dto.dart';
 import 'package:haphap_ios/data/remote/dto/search/searching_list_response_dto.dart';
 import 'package:haphap_ios/data/repository/api/search/search_repository.dart';
 import 'package:haphap_ios/presentation/search/search_notifier.dart';
 import 'package:haphap_ios/presentation/search/search_page.dart';
 import 'package:haphap_ios/presentation/search/search_riverpod.dart';
+import 'package:haphap_ios/presentation/search/widgets/highlighted_text.dart';
 import 'package:haphap_ios/presentation/search/widgets/search_default_section.dart';
 import 'package:haphap_ios/presentation/search/widgets/searching_section.dart';
 
@@ -77,8 +81,11 @@ class _Repo implements SearchRepository {
     return const Ok(null);
   }
 
+  Future<Result<SearchingModel>> Function()? searchingHook;
+
   @override
-  Future<Result<SearchingModel>> getSearchingList(String? q) async => searching;
+  Future<Result<SearchingModel>> getSearchingList(String? q) async =>
+      searchingHook != null ? searchingHook!() : searching;
 }
 
 const _empty = SearchResultPageModel(
@@ -179,13 +186,63 @@ void main() {
       expect(repo.executions, ['카카오']);
     });
 
-    test('검색 도중 다른 검색어로 바꾸면 이전 검색은 집계 안 함', () async {
+    test('검색 도중 다른 검색어로 바꿔도 서버가 처리한 검색은 각각 집계', () async {
       await n.search('카카오', saveRecent: true);
       await n.search('토스', saveRecent: true);
+      repo.results[1].complete(const Ok(_empty));
       repo.results[0].complete(const Ok(_empty));
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.executions, unorderedEquals(['카카오', '토스']));
+      // 화면에는 마지막 검색어 결과만.
+      expect(c.read(searchProvider).storedSearchText, '토스');
+    });
+
+    test('검색 중 칩을 바꿔도 첫 검색이 성공하면 한 번 집계', () async {
+      await n.search('카카오', saveRecent: true);
+      n.updateSelectedChips('디자인');
       repo.results[1].complete(const Ok(_empty));
       await Future<void>.delayed(Duration.zero);
-      expect(repo.executions, ['토스']);
+      expect(repo.executions, isEmpty);
+      repo.results[0].complete(const Ok(_empty));
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.executions, ['카카오']);
+    });
+
+    test('검색 후 다른 글자 입력했다가 원래 글자로 돌아와도 로딩이 멈춰 있지 않다', () async {
+      await n.search('카카오', saveRecent: true);
+      n.onRawInputChanged('카카오톡');
+      n.onRawInputChanged('카카오');
+      repo.results.last.complete(const Ok(_empty));
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        c.read(searchProvider).searchResultListUiState,
+        isNot(isA<UiStateLoading>()),
+      );
+      expect(c.read(searchProvider).section, isNot(SearchSection.result));
+    });
+
+    test('자동완성: A → B → A에서 늦게 온 첫 A 응답은 버린다', () async {
+      final pending = <Completer<Result<SearchingModel>>>[];
+      repo.searchingHook = () {
+        final cc = Completer<Result<SearchingModel>>();
+        pending.add(cc);
+        return cc.future;
+      };
+      SearchingModel kw(String t) => SearchingModel(
+        relatedPostings: const [],
+        relatedKeywords: [
+          RelatedKeywordItemModel(id: 1, text: t, highlights: const []),
+        ],
+      );
+      for (final q in ['A', 'B', 'A']) {
+        n.onRawInputChanged(q);
+        n.onQueryChanged(q);
+      }
+      pending[2].complete(Ok(kw('최신')));
+      await Future<void>.delayed(Duration.zero);
+      pending[0].complete(Ok(kw('옛날')));
+      await Future<void>.delayed(Duration.zero);
+      expect(c.read(searchProvider).relatedKeywordList.single.text, '최신');
     });
 
     test('입력 중 여부 — 공백만이면 입력 없음', () {
@@ -203,7 +260,7 @@ void main() {
             RelatedKeywordItemModel(
               id: 1,
               text: '카카오',
-              highlightLength: RangeModel(start: 0, end: 1),
+              highlights: [RangeModel(start: 0, end: 1)],
             ),
           ],
         ),
@@ -249,10 +306,6 @@ void main() {
       expect(list.length, 10);
       expect(list.first.rank, 1);
       expect(list.last.rank, 10);
-      expect(
-        PopularKeywordListResponseDto.fromJson({'keywords': null}).toModel(),
-        isEmpty,
-      );
     });
   });
 
@@ -278,6 +331,59 @@ void main() {
     expect(model.relatedPostings.length, 5);
     expect(model.relatedPostings.first.imageUrl, '');
     expect(model.relatedKeywords.length, 10);
+  });
+
+  test('목록 자체가 깨진 응답은 0건이 아니라 실패(집계·빈 화면 방지)', () {
+    expect(
+      () => SearchResultListResponseDto.fromJson({
+        'postings': null,
+        'page': 0,
+        'size': 20,
+        'hasNext': false,
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => PopularKeywordListResponseDto.fromJson({'keywords': {}}),
+      throwsFormatException,
+    );
+  });
+
+  test('강조: 여러 구간 모두, 범위 밖 구간은 무시, 겹치면 합침', () {
+    List<(int, int)> n(List<RangeModel> r, int len) => [
+      for (final x in HighlightedText.normalize(r, len)) (x.start, x.end),
+    ];
+    expect(
+      n(const [RangeModel(start: 4, end: 7), RangeModel(start: 0, end: 3)], 7),
+      [(0, 3), (4, 7)],
+    );
+    expect(n(const [RangeModel(start: -5, end: 999)], 7), isEmpty);
+    expect(
+      n(const [RangeModel(start: 0, end: 3), RangeModel(start: 2, end: 5)], 7),
+      [(0, 5)],
+    );
+  });
+
+  test('최근 검색어: 동시에 저장해도 둘 다 남고 나중 것이 위, 최대 5개', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final ds = LocalSearchDataSourceImpl(const FlutterSecureStorage());
+    await Future.wait([ds.setSearchKeyword('A'), ds.setSearchKeyword('B')]);
+    expect((await ds.getSearchKeyword()).map((e) => e.searchText), ['B', 'A']);
+    // 저장과 삭제가 겹쳐도 지운 항목이 되살아나지 않는다.
+    final a = (await ds.getSearchKeyword()).last;
+    await Future.wait([ds.deleteSearchKeyword(a.id), ds.setSearchKeyword('C')]);
+    expect((await ds.getSearchKeyword()).map((e) => e.searchText), ['C', 'B']);
+    for (final k in ['D', 'E', 'F', 'G']) {
+      await ds.setSearchKeyword(k);
+    }
+    // 다시 검색하면 맨 위로(같은 id 유지).
+    final before = (await ds.getSearchKeyword()).firstWhere(
+      (e) => e.searchText == 'D',
+    );
+    await ds.setSearchKeyword('D');
+    final list = await ds.getSearchKeyword();
+    expect(list.map((e) => e.searchText), ['D', 'G', 'F', 'E', 'C']);
+    expect(list.first.id, before.id);
   });
 
   group('화면', () {
@@ -363,18 +469,18 @@ void main() {
         id: id,
         imageUrl: '',
         text: '카카오 공고$id',
-        highlightLength: const RangeModel(start: 0, end: 3),
+        highlights: const [RangeModel(start: 0, end: 3)],
       );
       const related = [
         RelatedKeywordItemModel(
           id: 1,
           text: '카카오',
-          highlightLength: RangeModel(start: 0, end: 1),
+          highlights: [RangeModel(start: 0, end: 1)],
         ),
         RelatedKeywordItemModel(
           id: 2,
           text: '카카오 뱅크',
-          highlightLength: RangeModel(start: 0, end: 1),
+          highlights: [RangeModel(start: 0, end: 1)],
         ),
       ];
       await t.pumpWidget(
@@ -411,6 +517,40 @@ void main() {
       );
       expect(find.text('바로가기'), findsNothing);
       expect(y('관련 검색어'), 12);
+    });
+
+    testWidgets('큰 글자(2배)에서도 바로가기 줄이 잘리지 않는다', (t) async {
+      await _loadPretendard();
+      await t.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 780),
+              textScaler: TextScaler.linear(2),
+            ),
+            child: Scaffold(
+              body: SearchingSection(
+                searchAutoCompleteList: const [
+                  SearchAutoCompleteItemModel(
+                    id: 1,
+                    imageUrl: '',
+                    text: '카카오 아주 긴 공고 이름이 들어가는 경우',
+                    highlights: [RangeModel(start: 0, end: 3)],
+                  ),
+                ],
+                relatedKeywordList: const [],
+                onAutoCompleteItemClick: (_) {},
+                onRelatedItemClick: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(t.takeException(), isNull);
+      final row = find
+          .ancestor(of: find.text('바로가기'), matching: find.byType(Container))
+          .first;
+      expect(t.getSize(row).height, greaterThan(44));
     });
 
     testWidgets('검색 화면: 플레이스홀더 없음, 인기 검색어 누르면 검색(저장 안 함)', (t) async {

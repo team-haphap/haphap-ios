@@ -85,8 +85,9 @@ class _AutoCompleteItem extends StatelessWidget {
         foregroundDecoration: const BoxDecoration(
           border: Border(bottom: BorderSide(color: AppColors.gray100)),
         ),
-        child: SizedBox(
-          height: 36,
+        // 큰 글자 설정에서는 늘어난다.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 36),
           child: Row(
             children: [
               ClipRRect(
@@ -109,7 +110,7 @@ class _AutoCompleteItem extends StatelessWidget {
               Expanded(
                 child: HighlightedText(
                   text: item.text,
-                  highlightLength: item.highlightLength,
+                  highlights: item.highlights,
                   style: AppTextStyles.bodySemiBold14,
                   baseColor: AppColors.gray700,
                   maxLines: 1,
@@ -157,7 +158,7 @@ class _RelatedKeywordItem extends StatelessWidget {
           Expanded(
             child: HighlightedText(
               text: item.text,
-              highlightLength: item.highlightLength,
+              highlights: item.highlights,
               style: AppTextStyles.bodySemiBold14,
               baseColor: AppColors.gray600,
               maxLines: 1,

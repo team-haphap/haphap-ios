@@ -91,7 +91,7 @@ class HighlightRangeDto {
 
 /// 목록의 각 항목을 따로 파싱한다 — 한 항목이 깨져도 나머지는 보여준다.
 List<T> _parseEach<T>(Object? raw, T Function(Map<String, dynamic>) parse) {
-  if (raw is! List) return [];
+  if (raw is! List) throw const FormatException('자동완성 목록 형식이 다름');
   final out = <T>[];
   for (final e in raw) {
     try {

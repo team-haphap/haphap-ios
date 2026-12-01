@@ -124,8 +124,14 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
     final hasInput = text.trim().isNotEmpty;
     if (hasInput != state.hasInput) state = state.copyWith(hasInput: hasInput);
     // 검색한 단어를 지우거나 고치면, 아직 오는 중인 그 검색의 결과(다음
-    // 페이지 포함)는 버린다 — 지운 뒤 이전 결과가 되살아나지 않게.
-    if (text != state.storedSearchText) _invalidateResults();
+    // 페이지 포함)는 버리고 결과 화면도 바로 닫는다 — 지운 뒤 이전 결과가
+    // 되살아나거나, 다시 원래 단어로 돌아왔을 때 로딩이 멈춰 있지 않게.
+    if (text != state.storedSearchText) {
+      _invalidateResults();
+      if (state.searchResultListUiState is! UiStateIdle) {
+        state = state.copyWith(searchResultListUiState: const UiStateIdle());
+      }
+    }
   }
 
   void onQueryChanged(String text) {
@@ -150,12 +156,17 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
   /// 가장 최근에 입력된 검색어. 늦게 도착한 이전 자동완성 응답을 버리는 데 쓴다.
   String _latestQuery = '';
 
+  /// 자동완성 요청 번호 — 'A → B → A'처럼 같은 글자로 돌아와도 마지막
+  /// 요청의 응답만 반영한다.
+  int _autocompleteRequest = 0;
+
   Future<void> getSearchingList(String? q) async {
+    final request = ++_autocompleteRequest;
     final result = await ref.read(searchRepositoryProvider).getSearchingList(q);
     if (_disposed) return;
     // Android `0a909bba` — 검색어를 지운 뒤 이전 요청의 응답이 늦게 와서
-    // 자동완성 목록이 다시 채워지지 않도록, 지금 검색어의 응답만 반영한다.
-    if (q != _latestQuery) return;
+    // 자동완성 목록이 다시 채워지지 않도록, 지금 검색어의 마지막 응답만 반영한다.
+    if (q != _latestQuery || request != _autocompleteRequest) return;
     switch (result) {
       case Ok(:final value):
         state = state.copyWith(
@@ -188,15 +199,20 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
   Future<bool> search(String text, {required bool saveRecent}) async {
     final keyword = text.trim();
     if (keyword.isEmpty) return false;
-    if (keyword == _executingKeyword) return true;
+    // 같은 검색어가 아직 진행 중이면(연타) 다시 보내지 않는다.
+    if (keyword == _executingKeyword && keyword == state.storedSearchText) {
+      return true;
+    }
+    final token = ++_searchToken;
     _executingKeyword = keyword;
+    _autocompleteRequest++; // 검색 직전에 출발한 자동완성 응답은 버린다.
 
     _latestQuery = keyword;
     // 결과 요청을 먼저 시작한다 — 최근 검색어 저장이 늦게 끝나도 마지막에
     // 제출한 검색어의 결과가 보이게.
     state = state.copyWith(storedSearchText: keyword, hasInput: true);
     getSearchResultList(countExecution: true).whenComplete(() {
-      if (_executingKeyword == keyword) _executingKeyword = null;
+      if (_searchToken == token) _executingKeyword = null;
     });
 
     if (saveRecent) {
@@ -207,8 +223,9 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
     return true;
   }
 
-  /// 진행 중인 검색어(중복 요청 방지).
+  /// 진행 중인 검색어(중복 요청 방지)와 그 검색의 번호.
   String? _executingKeyword;
+  int _searchToken = 0;
 
   Future<void> getRecentSearchList() async {
     final result = await ref
@@ -310,23 +327,23 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
     final category = state.selectedCategories.isEmpty
         ? null
         : state.selectedCategories.map((c) => c.label).toList();
-    final result = await ref
-        .read(searchRepositoryProvider)
-        .getSearchResultList(
-          q: q,
-          category: category,
-          page: requestPage,
-          size: _defaultPageSize,
-        );
+    final repo = ref.read(searchRepositoryProvider);
+    final result = await repo.getSearchResultList(
+      q: q,
+      category: category,
+      page: requestPage,
+      size: _defaultPageSize,
+    );
+    // 집계는 서버가 검색을 정상 처리했으면 1회 — 그 사이 칩을 바꾸거나
+    // 화면을 닫아 결과를 안 보여주게 돼도 센다(0건 포함, 실패 제외).
+    if (countExecution && result is Ok) {
+      repo.postSearchExecution(q);
+    }
     if (_disposed || request != _resultRequest) return;
     _loadingMore = false;
 
     switch (result) {
       case Ok(:final value):
-        if (countExecution) {
-          // 집계 실패는 화면에 영향 없음.
-          ref.read(searchRepositoryProvider).postSearchExecution(q);
-        }
         // 페이지가 겹쳐 같은 공고가 다시 와도 한 번만 보인다.
         final seen = <int>{};
         final resultList = closedPostingsLast([

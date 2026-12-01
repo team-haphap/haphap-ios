@@ -7,8 +7,10 @@ class PopularKeywordListResponseDto {
 
   factory PopularKeywordListResponseDto.fromJson(Map<String, dynamic> json) {
     final raw = json['keywords'];
+    // 목록 자체가 깨졌으면 실패로 본다 → 이전 목록 유지(4-2).
+    if (raw is! List) throw const FormatException('keywords가 목록이 아님');
     final keywords = <PopularKeywordDto>[];
-    if (raw is List) {
+    {
       for (final e in raw) {
         // 한 항목이 깨져도 나머지는 보여준다.
         try {

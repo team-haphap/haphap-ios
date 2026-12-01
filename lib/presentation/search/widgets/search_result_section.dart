@@ -65,6 +65,11 @@ class _SearchResultSectionState extends State<SearchResultSection> {
   @override
   void didUpdateWidget(covariant SearchResultSection oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // 새 필터·새 검색(목록이 비워짐)이면 자동 다음 페이지 기준도 새로.
+    if (oldWidget.selectedCategories != widget.selectedCategories ||
+        widget.searchResultList.isEmpty) {
+      _autoLoadedAt = -1;
+    }
     if (oldWidget.selectedCategories != widget.selectedCategories &&
         _scrollController.hasClients) {
       _scrollController.jumpTo(0);

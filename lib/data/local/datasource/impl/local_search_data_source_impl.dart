@@ -29,37 +29,48 @@ class LocalSearchDataSourceImpl implements LocalSearchDataSource {
     return _storage.write(key: _key, value: raw);
   }
 
-  @override
-  Future<void> setSearchKeyword(String searchText) async {
-    final current = await _readAll();
-    current.removeWhere((e) => e.searchText == searchText);
+  /// 저장·삭제·조회를 한 줄로 세운다 — 빠르게 두 번 검색하거나 저장 중에
+  /// 지워도 서로 덮어써서 검색어가 사라지거나 되살아나지 않게(Android Room
+  /// `@Transaction`에 대응). 저장 키가 하나라 모든 인스턴스가 공유한다.
+  static Future<void> _tail = Future<void>.value();
 
-    final nextId = current.isEmpty
-        ? 1
-        : current.map((e) => e.id).reduce((a, b) => a > b ? a : b) + 1;
-    current.add(
+  Future<T> _serialized<T>(Future<T> Function() operation) {
+    final next = _tail.then((_) => operation());
+    _tail = next.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return next;
+  }
+
+  @override
+  Future<void> setSearchKeyword(String searchText) => _serialized(() async {
+    final current = await _readAll();
+    // 다시 검색한 단어는 날짜만 바꿔 맨 위로(기존 id 유지).
+    final existing = current.where((e) => e.searchText == searchText);
+    final id = existing.isNotEmpty
+        ? existing.first.id
+        : (current.isEmpty
+              ? 1
+              : current.map((e) => e.id).reduce((a, b) => a > b ? a : b) + 1);
+    current.removeWhere((e) => e.searchText == searchText);
+    // 새 항목을 맨 앞에 넣는다(같은 밀리초여도 나중 검색이 위).
+    current.insert(
+      0,
       RecentSearchEntity(
-        id: nextId,
+        id: id,
         searchText: searchText,
         searchedAt: DateTime.now().millisecondsSinceEpoch,
       ),
     );
-
-    current.sort((a, b) => b.searchedAt.compareTo(a.searchedAt));
     await _writeAll(current.take(_maxRecentSearchCount).toList());
-  }
+  });
+
+  /// 저장 순서가 곧 최신순이다.
+  @override
+  Future<List<RecentSearchEntity>> getSearchKeyword() => _serialized(_readAll);
 
   @override
-  Future<List<RecentSearchEntity>> getSearchKeyword() async {
-    final entities = await _readAll();
-    entities.sort((a, b) => b.searchedAt.compareTo(a.searchedAt));
-    return entities;
-  }
-
-  @override
-  Future<void> deleteSearchKeyword(int id) async {
+  Future<void> deleteSearchKeyword(int id) => _serialized(() async {
     final current = await _readAll();
     current.removeWhere((e) => e.id == id);
     await _writeAll(current);
-  }
+  });
 }
