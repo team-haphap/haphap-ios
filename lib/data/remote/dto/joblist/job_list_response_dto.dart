@@ -4,7 +4,7 @@ class JobListResponseDto {
 
   factory JobListResponseDto.fromJson(Map<String, dynamic> json) {
     return JobListResponseDto(
-      postings: (json['postings'] as List)
+      postings: ((json['postings'] as List?) ?? const [])
           .map((e) => JobListItemDto.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
@@ -27,12 +27,14 @@ class JobListItemDto {
   factory JobListItemDto.fromJson(Map<String, dynamic> json) {
     return JobListItemDto(
       id: json['id'] as int,
-      title: json['title'] as String,
-      companyName: json['companyName'] as String,
-      category: json['category'] as String,
+      // 서버 명세에 null 허용 여부가 없다 — 한 건의 빈 값 때문에 목록 전체가
+      // 실패하지 않도록 문자열은 빈 값으로 받는다(id만 필수).
+      title: json['title'] as String? ?? '',
+      companyName: json['companyName'] as String? ?? '',
+      category: json['category'] as String? ?? '',
       nextStage: json['nextStage'] as String?,
-      daysUntilNextStage: json['daysUntilNextStage'] as String,
-      imageUrl: json['imageUrl'] as String,
+      daysUntilNextStage: json['daysUntilNextStage'] as String? ?? '',
+      imageUrl: json['imageUrl'] as String? ?? '',
     );
   }
 

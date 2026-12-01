@@ -81,8 +81,9 @@ class HapHapListCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   // 칩이 없는 공고도 카드 높이가 같도록 칩 자리는 남겨 둔다.
-                  SizedBox(
-                    height: _chipHeight,
+                  ConstrainedBox(
+                    // 기본 17, 글자를 키우면 칩 높이만큼 늘어난다.
+                    constraints: const BoxConstraints(minHeight: _chipHeight),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: _stageChip(),

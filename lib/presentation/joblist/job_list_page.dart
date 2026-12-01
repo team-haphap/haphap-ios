@@ -49,7 +49,7 @@ class JobListPage extends ConsumerWidget {
               child: switch (state.jobListUiState) {
                 UiStateSuccess(:final data) when data.isEmpty => const Padding(
                   // 디자인: 아이콘이 검색바 영역(62)+칩 영역 아래 188.
-                  padding: EdgeInsets.only(top: 188),
+                  padding: EdgeInsets.fromLTRB(20, 188, 20, 0),
                   child: Align(
                     alignment: Alignment.topCenter,
                     child: JobListIconEmpty(text: '해당 카테고리에 등록된 공고가 없습니다'),
@@ -112,6 +112,8 @@ class _JobListCard extends StatelessWidget {
       dDay: job.dDay,
       company: job.company,
       title: job.title,
+      // 화면이 넘어가는 동안 Flutter가 추가 탭을 막아 상세는 한 번만 열린다
+      // (테스트 '카드를 연타해도 상세 화면은 한 번만 열린다').
       onCardClick: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => JobDetailPage(postingId: job.id)),
       ),

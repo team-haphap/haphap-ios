@@ -29,6 +29,7 @@ class JobListIconEmpty extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             text,
+            textAlign: TextAlign.center,
             style: AppTextStyles.captionSemiBold12.copyWith(
               color: AppColors.gray400,
             ),

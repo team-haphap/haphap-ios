@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/state/ui_state.dart';
@@ -34,23 +35,30 @@ class JobListState {
 
 /// Android `JobListViewModel.kt`에 대응.
 class JobListNotifier extends AutoDisposeNotifier<JobListState> {
+  bool _disposed = false;
+
+  /// 가장 최근 요청 번호 — 칩을 빠르게 바꿀 때 늦게 도착한 이전 응답이
+  /// 최신 결과를 덮지 않게 한다.
+  int _request = 0;
+
   @override
   JobListState build() {
+    ref.onDispose(() => _disposed = true);
     Future.microtask(getJobList);
     return const JobListState();
   }
 
   void updateSelectedChips(String label) {
-    state = state.copyWith(
-      selectedCategories: toggleJobCategorySelection(
-        state.selectedCategories,
-        label,
-      ),
-    );
+    final next = toggleJobCategorySelection(state.selectedCategories, label);
+    // 이미 선택된 상태를 다시 누르면(전체 재탭, 하나 남은 칩) 그대로 둔다.
+    if (setEquals(next, state.selectedCategories)) return;
+    state = state.copyWith(selectedCategories: next);
     getJobList();
   }
 
   Future<void> getJobList() async {
+    if (_disposed) return;
+    final request = ++_request;
     state = state.copyWith(jobListUiState: const UiStateLoading());
 
     final category = state.selectedCategories.isEmpty
@@ -59,6 +67,7 @@ class JobListNotifier extends AutoDisposeNotifier<JobListState> {
     final result = await ref
         .read(jobListRepositoryProvider)
         .getJobList(category);
+    if (_disposed || request != _request) return;
 
     switch (result) {
       case Ok(:final value):
