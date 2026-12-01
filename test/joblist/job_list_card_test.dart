@@ -246,6 +246,32 @@ void main() {
       expect(repo.categories.length, 2);
     });
 
+    test('불러오기 실패 후 같은 칩을 다시 누르면 다시 시도한다', () async {
+      await Future<void>.delayed(Duration.zero);
+      repo.responses[0].complete(Err(Exception('offline')));
+      await Future<void>.delayed(Duration.zero);
+      container.read(jobListProvider.notifier).updateSelectedChips('전체');
+      expect(repo.categories.length, 2);
+    });
+
+    test('공고 한 건이 깨져 있으면 그 건만 빼고 보여준다', () {
+      final list = JobListResponseDto.fromJson({
+        'postings': [
+          {'id': 'x'},
+          {
+            'id': 3,
+            'title': '공고',
+            'companyName': '토스',
+            'category': '기획',
+            'nextStage': '서류',
+            'daysUntilNextStage': 'D-1',
+            'imageUrl': '',
+          },
+        ],
+      }).toModel();
+      expect(list.map((e) => e.id), [3]);
+    });
+
     test('탭을 떠난 뒤 늦게 온 응답은 무시(크래시 없음)', () async {
       await Future<void>.delayed(Duration.zero);
       container.dispose();

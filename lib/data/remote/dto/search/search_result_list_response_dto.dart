@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// Android `SearchResultListResponseDto.kt`에 대응. `GET /api/v1/search/postings` 응답.
 class SearchResultListResponseDto {
   const SearchResultListResponseDto({
@@ -9,9 +11,7 @@ class SearchResultListResponseDto {
 
   factory SearchResultListResponseDto.fromJson(Map<String, dynamic> json) {
     return SearchResultListResponseDto(
-      postings: ((json['postings'] as List?) ?? const [])
-          .map((e) => SearchResultItemDto.fromJson(e as Map<String, dynamic>))
-          .toList(),
+      postings: _parsePostings(json['postings']),
       page: json['page'] as int,
       size: json['size'] as int,
       hasNext: json['hasNext'] as bool,
@@ -55,4 +55,18 @@ class SearchResultItemDto {
   final String? nextStage;
   final String imageUrl;
   final String dDay;
+}
+
+/// 공고 한 건이 깨져 있어도(id 없음, 형식 다름) 그 건만 빼고 나머지는 보여준다.
+List<SearchResultItemDto> _parsePostings(Object? raw) {
+  final list = raw is List ? raw : const [];
+  final result = <SearchResultItemDto>[];
+  for (final e in list) {
+    try {
+      result.add(SearchResultItemDto.fromJson(e as Map<String, dynamic>));
+    } catch (error) {
+      debugPrint('공고 한 건 파싱 실패(건너뜀): $error');
+    }
+  }
+  return result;
 }

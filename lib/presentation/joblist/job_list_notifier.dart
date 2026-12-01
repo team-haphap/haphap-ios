@@ -51,7 +51,11 @@ class JobListNotifier extends AutoDisposeNotifier<JobListState> {
   void updateSelectedChips(String label) {
     final next = toggleJobCategorySelection(state.selectedCategories, label);
     // 이미 선택된 상태를 다시 누르면(전체 재탭, 하나 남은 칩) 그대로 둔다.
-    if (setEquals(next, state.selectedCategories)) return;
+    // 단, 불러오기에 실패한 상태라면 다시 시도한다.
+    if (setEquals(next, state.selectedCategories) &&
+        state.jobListUiState is! UiStateFailure) {
+      return;
+    }
     state = state.copyWith(selectedCategories: next);
     getJobList();
   }

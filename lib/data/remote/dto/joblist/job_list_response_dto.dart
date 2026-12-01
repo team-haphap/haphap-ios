@@ -1,13 +1,11 @@
+import 'package:flutter/foundation.dart';
+
 /// Android `JobListResponseDto.kt`에 대응. `GET /api/v1/postings/all` 응답.
 class JobListResponseDto {
   const JobListResponseDto({required this.postings});
 
   factory JobListResponseDto.fromJson(Map<String, dynamic> json) {
-    return JobListResponseDto(
-      postings: ((json['postings'] as List?) ?? const [])
-          .map((e) => JobListItemDto.fromJson(e as Map<String, dynamic>))
-          .toList(),
-    );
+    return JobListResponseDto(postings: _parsePostings(json['postings']));
   }
 
   final List<JobListItemDto> postings;
@@ -45,4 +43,18 @@ class JobListItemDto {
   final String? nextStage;
   final String daysUntilNextStage;
   final String imageUrl;
+}
+
+/// 공고 한 건이 깨져 있어도(id 없음, 형식 다름) 그 건만 빼고 나머지는 보여준다.
+List<JobListItemDto> _parsePostings(Object? raw) {
+  final list = raw is List ? raw : const [];
+  final result = <JobListItemDto>[];
+  for (final e in list) {
+    try {
+      result.add(JobListItemDto.fromJson(e as Map<String, dynamic>));
+    } catch (error) {
+      debugPrint('공고 한 건 파싱 실패(건너뜀): $error');
+    }
+  }
+  return result;
 }

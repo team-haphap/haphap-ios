@@ -30,7 +30,26 @@ class SearchResultSection extends StatefulWidget {
 }
 
 class _SearchResultSectionState extends State<SearchResultSection> {
-  final _scrollController = ScrollController();
+  // 새 검색·새 필터는 맨 위부터(이전 스크롤 위치를 되살리지 않음).
+  final _scrollController = ScrollController(keepScrollOffset: false);
+
+  /// 카드가 화면을 다 채우지 못해 스크롤이 안 될 때 다음 페이지를 한 번
+  /// 부른 목록 길이(같은 길이에서 반복 호출하지 않게).
+  int _autoLoadedAt = -1;
+
+  void _loadMoreIfNotScrollable() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final count = widget.searchResultList.length;
+      if (widget.searchResultUiState is! UiStateSuccess || count == 0) return;
+      if (_autoLoadedAt == count) return;
+      if (_scrollController.position.maxScrollExtent <= 0) {
+        _autoLoadedAt = count;
+        widget.onLoadMoreSearchList();
+      }
+    });
+  }
+
   VoidCallback? _removeBottomReachedListener;
 
   @override
@@ -61,6 +80,7 @@ class _SearchResultSectionState extends State<SearchResultSection> {
 
   @override
   Widget build(BuildContext context) {
+    _loadMoreIfNotScrollable();
     final uiState = widget.searchResultUiState;
     // 더 불러오는 중에는 이미 받은 목록을 그대로 보여준다.
     final showGrid = uiState is UiStateSuccess || uiState is UiStateLoading;
