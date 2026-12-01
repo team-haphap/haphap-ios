@@ -48,4 +48,12 @@ void main() {
     expect(await ds.getAccessToken(), 'a2');
     expect(await ds.getRefreshToken(), 'r2');
   });
+
+  test('로그인 토큰은 두 개를 함께 저장한다', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final ds = LocalTokenDataSourceImpl(const FlutterSecureStorage());
+    await ds.saveTokens(accessToken: 'la', refreshToken: 'lr');
+    expect(await ds.getAccessToken(), 'la');
+    expect(await ds.getRefreshToken(), 'lr');
+  });
 }

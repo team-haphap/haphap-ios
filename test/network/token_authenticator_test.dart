@@ -27,6 +27,11 @@ class _EmptyTokens implements LocalTokenDataSource {
   }) async => false;
   @override
   Future<bool> clearTokensIf(String expectedRefreshToken) async => false;
+  @override
+  Future<void> saveTokens({
+    required String accessToken,
+    required String refreshToken,
+  }) async {}
 }
 
 class _Handler extends ErrorInterceptorHandler {
@@ -63,6 +68,30 @@ void main() {
     await sub.cancel();
   });
 
+  test('로그아웃 후 다른 계정으로 로그인했으면 이전 요청을 새 계정으로 재시도하지 않는다', () async {
+    final tokens = _OtherAccountTokens();
+    final dio = Dio();
+    final auth = TokenAuthenticator(
+      tokens,
+      dio,
+      SessionExpiredNotifier(),
+      TokenReissuer(tokens, AuthService(dio)),
+    );
+    final req = RequestOptions(
+      path: '/api/v1/mypage',
+      method: 'PATCH',
+      headers: {'Authorization': 'Bearer accountA'},
+    );
+    final err = DioException.badResponse(
+      statusCode: 401,
+      requestOptions: req,
+      response: Response(requestOptions: req, statusCode: 401),
+    );
+    final handler = _Handler();
+    await auth.onError(err, handler);
+    expect(handler.passed, same(err));
+    expect(req.headers['Authorization'], 'Bearer accountA');
+  });
   test('토큰 읽기 오류가 나도 요청은 멈추지 않고 진행된다', () async {
     final options = RequestOptions(path: '/api/v1/home/my-applications');
     final handler = _ReqHandler();
@@ -104,4 +133,9 @@ class _ReqHandler extends RequestInterceptorHandler {
 class _ThrowingTokens extends _EmptyTokens {
   @override
   Future<String?> getAccessToken() async => throw Exception('keychain locked');
+}
+
+class _OtherAccountTokens extends _EmptyTokens {
+  @override
+  Future<String?> getAccessToken() async => 'accountB';
 }

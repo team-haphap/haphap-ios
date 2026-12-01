@@ -61,6 +61,15 @@ class _Tokens implements LocalTokenDataSource {
   }
 
   @override
+  Future<void> saveTokens({
+    required String accessToken,
+    required String refreshToken,
+  }) async {
+    access = accessToken;
+    refresh = refreshToken;
+  }
+
+  @override
   Future<bool> clearTokensIf(String expectedRefreshToken) async {
     if (refresh != expectedRefreshToken) return false;
     await clearTokens();
@@ -188,6 +197,13 @@ void main() {
     expect(await TokenReissuer(t, auth).reissue(), ReissueOutcome.superseded);
     expect(t.refresh, 'newLoginR');
     expect(t.cleared, isFalse);
+  });
+  test('재발급으로 이어진 토큰만 같은 세션으로 본다', () async {
+    final t = _Tokens('oldA', 'r');
+    final reissuer = TokenReissuer(t, _Auth(null));
+    expect(await reissuer.reissue(), ReissueOutcome.success);
+    expect(reissuer.isSameSession('oldA', 'newA'), isTrue);
+    expect(reissuer.isSameSession('oldA', 'otherAccountA'), isFalse);
   });
   test('저장소 오류가 나도 재발급은 예외 없이 결과를 돌려준다', () async {
     final outcome = await TokenReissuer(_BrokenTokens(), _Auth(null)).reissue();

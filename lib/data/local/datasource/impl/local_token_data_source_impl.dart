@@ -45,20 +45,20 @@ class LocalTokenDataSourceImpl implements LocalTokenDataSource {
   Future<void> clearTokens() => _serialized(_deleteBoth);
 
   @override
+  Future<void> saveTokens({
+    required String accessToken,
+    required String refreshToken,
+  }) => _serialized(() => _writeBoth(accessToken, refreshToken));
+
+  @override
   Future<bool> replaceTokensIf(
     String expectedRefreshToken, {
     required String accessToken,
     required String refreshToken,
   }) => _serialized(() async {
     if (await getRefreshToken() != expectedRefreshToken) return false;
-    try {
-      await _storage.write(key: _accessTokenKey, value: accessToken);
-      await _storage.write(key: _refreshTokenKey, value: refreshToken);
-      return true;
-    } catch (_) {
-      await _deleteBoth();
-      rethrow;
-    }
+    await _writeBoth(accessToken, refreshToken);
+    return true;
   });
 
   @override
@@ -69,8 +69,27 @@ class LocalTokenDataSourceImpl implements LocalTokenDataSource {
         return true;
       });
 
+  Future<void> _writeBoth(String accessToken, String refreshToken) async {
+    try {
+      await _storage.write(key: _accessTokenKey, value: accessToken);
+      await _storage.write(key: _refreshTokenKey, value: refreshToken);
+    } catch (_) {
+      await _deleteBoth();
+      rethrow;
+    }
+  }
+
+  /// RT를 먼저 지운다 — AT 삭제가 실패해도 RT가 없으면 스플래시가 로그인으로
+  /// 보낸다. 하나가 실패해도 나머지는 시도하고, 실패는 마지막에 알린다.
   Future<void> _deleteBoth() async {
-    await _storage.delete(key: _accessTokenKey);
-    await _storage.delete(key: _refreshTokenKey);
+    Object? error;
+    for (final key in [_refreshTokenKey, _accessTokenKey]) {
+      try {
+        await _storage.delete(key: key);
+      } catch (e) {
+        error ??= e;
+      }
+    }
+    if (error != null) throw error;
   }
 }

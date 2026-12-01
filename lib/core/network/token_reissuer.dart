@@ -33,6 +33,25 @@ class TokenReissuer {
   final AuthService _authService;
   Future<ReissueOutcome>? _inFlight;
 
+  /// 재발급으로 바뀐 AT 기록(이전 AT → 새 AT). 같은 세션에서 이어진 토큰인지
+  /// 판단할 때만 쓴다 — 로그아웃 후 다른 계정으로 로그인해 생긴 AT는 여기 없다.
+  final Map<String, String> _rotations = {};
+  static const _maxRotations = 20;
+
+  /// [accessToken]이 재발급으로 이어져 지금 [currentAccessToken]이 됐는지.
+  /// 다른 세션(재로그인)의 토큰이면 false — 이전 계정 요청을 새 계정으로 다시
+  /// 보내면 안 된다.
+  bool isSameSession(String accessToken, String currentAccessToken) {
+    var token = accessToken;
+    for (var i = 0; i <= _maxRotations; i++) {
+      if (token == currentAccessToken) return true;
+      final next = _rotations[token];
+      if (next == null) return false;
+      token = next;
+    }
+    return false;
+  }
+
   Future<ReissueOutcome> reissue() =>
       _inFlight ??= _run().whenComplete(() => _inFlight = null);
 
@@ -77,14 +96,19 @@ class TokenReissuer {
 
     // 응답을 기다리는 사이 로그아웃·탈퇴·재로그인으로 토큰이 바뀌었으면
     // 늦게 온 결과로 덮어쓰지 않는다(확인과 저장은 저장소에서 한 번에 처리).
+    final previousAccessToken = await _tokens.getAccessToken();
     try {
-      return await _tokens.replaceTokensIf(
-            refreshToken,
-            accessToken: accessToken,
-            refreshToken: newRefreshToken,
-          )
-          ? ReissueOutcome.success
-          : ReissueOutcome.superseded;
+      final replaced = await _tokens.replaceTokensIf(
+        refreshToken,
+        accessToken: accessToken,
+        refreshToken: newRefreshToken,
+      );
+      if (!replaced) return ReissueOutcome.superseded;
+      if (previousAccessToken != null && previousAccessToken.isNotEmpty) {
+        if (_rotations.length >= _maxRotations) _rotations.clear();
+        _rotations[previousAccessToken] = accessToken;
+      }
+      return ReissueOutcome.success;
     } catch (e) {
       // 저장이 일부만 됐으면 저장소가 두 토큰을 모두 지웠다 → 재로그인.
       debugPrint('token save failed after reissue: $e');

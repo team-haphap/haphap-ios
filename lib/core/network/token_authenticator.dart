@@ -64,11 +64,16 @@ class TokenAuthenticator extends QueuedInterceptor {
     }
     final currentAccessToken = await _tokenDataSource.getAccessToken();
 
-    // 다른 요청이 이미 재발급을 마친 경우 새 토큰으로 재시도
+    // 다른 요청이 이미 재발급을 마친 경우 새 토큰으로 재시도. 단, 같은 세션에서
+    // 이어진 토큰일 때만 — 로그아웃 후 다른 계정으로 로그인했다면 이전 계정의
+    // 요청을 새 계정 권한으로 다시 보내면 안 된다.
     if (currentAccessToken != null &&
         currentAccessToken.isNotEmpty &&
         currentAccessToken != failedAccessToken) {
-      return _retry(request, currentAccessToken, err, handler);
+      if (_reissuer.isSameSession(failedAccessToken, currentAccessToken)) {
+        return _retry(request, currentAccessToken, err, handler);
+      }
+      return handler.next(err);
     }
 
     // 다른 요청이 이미 세션을 만료시킨 경우(토큰을 들고 나갔는데 지금은 비어 있음).
@@ -81,7 +86,9 @@ class TokenAuthenticator extends QueuedInterceptor {
     switch (await _reissuer.reissue()) {
       case ReissueOutcome.success:
         final accessToken = await _tokenDataSource.getAccessToken();
-        if (accessToken == null || accessToken.isEmpty) {
+        if (accessToken == null ||
+            accessToken.isEmpty ||
+            !_reissuer.isSameSession(failedAccessToken, accessToken)) {
           return handler.next(err);
         }
         return _retry(request, accessToken, err, handler);

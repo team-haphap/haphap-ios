@@ -22,8 +22,10 @@ class AuthRepositoryImpl implements AuthRepository {
       );
       final dto = response.checkData();
 
-      await _localTokenDataSource.setAccessToken(dto.accessToken);
-      await _localTokenDataSource.setRefreshToken(dto.refreshToken);
+      await _localTokenDataSource.saveTokens(
+        accessToken: dto.accessToken,
+        refreshToken: dto.refreshToken,
+      );
 
       return dto.toModel();
     });
@@ -45,8 +47,10 @@ class AuthRepositoryImpl implements AuthRepository {
       );
       final dto = response.checkData();
 
-      await _localTokenDataSource.setAccessToken(dto.accessToken);
-      await _localTokenDataSource.setRefreshToken(dto.refreshToken);
+      await _localTokenDataSource.saveTokens(
+        accessToken: dto.accessToken,
+        refreshToken: dto.refreshToken,
+      );
 
       return dto.toModel();
     });
