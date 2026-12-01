@@ -205,6 +205,14 @@ void main() {
     expect(reissuer.isSameSession('oldA', 'newA'), isTrue);
     expect(reissuer.isSameSession('oldA', 'otherAccountA'), isFalse);
   });
+  test('재발급 저장 중에 물어봐도 끝난 뒤 같은 세션으로 판단한다', () async {
+    final t = _Tokens('oldA', 'r');
+    final reissuer = TokenReissuer(t, _Auth(null));
+    final running = reissuer.reissue();
+    await reissuer.settled();
+    expect(reissuer.isSameSession('oldA', t.access!), isTrue);
+    await running;
+  });
   test('저장소 오류가 나도 재발급은 예외 없이 결과를 돌려준다', () async {
     final outcome = await TokenReissuer(_BrokenTokens(), _Auth(null)).reissue();
     expect(outcome, ReissueOutcome.unknown);

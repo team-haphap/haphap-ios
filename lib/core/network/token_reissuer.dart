@@ -52,6 +52,12 @@ class TokenReissuer {
     return false;
   }
 
+  /// 진행 중인 재발급이 있으면 끝날 때까지 기다린다(저장·기록까지 마친 뒤).
+  Future<void> settled() async {
+    final inFlight = _inFlight;
+    if (inFlight != null) await inFlight;
+  }
+
   Future<ReissueOutcome> reissue() =>
       _inFlight ??= _run().whenComplete(() => _inFlight = null);
 

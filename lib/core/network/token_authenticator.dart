@@ -70,8 +70,13 @@ class TokenAuthenticator extends QueuedInterceptor {
     if (currentAccessToken != null &&
         currentAccessToken.isNotEmpty &&
         currentAccessToken != failedAccessToken) {
-      if (_reissuer.isSameSession(failedAccessToken, currentAccessToken)) {
-        return _retry(request, currentAccessToken, err, handler);
+      // 다른 곳(스플래시 등)의 재발급이 저장 중이면 기록까지 끝난 뒤 판단한다.
+      await _reissuer.settled();
+      final latest = await _tokenDataSource.getAccessToken();
+      if (latest != null &&
+          latest.isNotEmpty &&
+          _reissuer.isSameSession(failedAccessToken, latest)) {
+        return _retry(request, latest, err, handler);
       }
       return handler.next(err);
     }
