@@ -12,6 +12,7 @@ class HapHapDeadlineChip extends StatelessWidget {
     required this.stage,
     required this.dDay,
     this.singleLine = false,
+    this.backgroundColor = AppColors.gray100,
   });
 
   final String stage;
@@ -21,6 +22,9 @@ class HapHapDeadlineChip extends StatelessWidget {
   /// 길면 전형명 쪽만 말줄임한다. D-day("확인 중" 등)는 항상 보인다.
   /// '발표'는 붙이지 않는다(디자인 기준).
   final bool singleLine;
+
+  /// 칩 배경. 리스트 카드는 회색 영역 위라 흰색(디자인 공고 리스트 card).
+  final Color backgroundColor;
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +111,7 @@ class HapHapDeadlineChip extends StatelessWidget {
   Widget _pill(Widget child) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
     decoration: BoxDecoration(
-      color: AppColors.gray100,
+      color: backgroundColor,
       borderRadius: BorderRadius.circular(100),
     ),
     child: child,

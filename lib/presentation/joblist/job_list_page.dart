@@ -3,8 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/state/ui_state.dart';
-import '../../core/type/card_type.dart';
-import '../../core/widgets/card/haphap_card.dart';
+import '../../core/widgets/card/haphap_list_card.dart';
 import '../../core/widgets/chip/haphap_category_chip_list.dart';
 import '../../core/widgets/searchbar/haphap_search_bar.dart';
 import '../../data/model/joblist/job_list_item_model.dart';
@@ -49,7 +48,8 @@ class JobListPage extends ConsumerWidget {
               // 시작한다(Android `gridState.scrollToItem(0)`).
               child: switch (state.jobListUiState) {
                 UiStateSuccess(:final data) when data.isEmpty => const Padding(
-                  padding: EdgeInsets.only(top: 190),
+                  // 디자인: 아이콘이 검색바 영역(62)+칩 영역 아래 188.
+                  padding: EdgeInsets.only(top: 188),
                   child: Align(
                     alignment: Alignment.topCenter,
                     child: JobListIconEmpty(text: '해당 카테고리에 등록된 공고가 없습니다'),
@@ -74,7 +74,8 @@ class _JobListGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+      // 디자인: 칩 아래 12(칩 목록 아래 10 + 2)에서 시작, 끝에 빈 공간 64.
+      padding: const EdgeInsets.fromLTRB(20, 2, 20, 64),
       itemCount: (jobList.length / 2).ceil(),
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, rowIndex) {
@@ -104,14 +105,13 @@ class _JobListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return HapHapCard(
-      type: CardType.small,
+    return HapHapListCard(
       imageUrl: job.imageUrl,
       category: job.category,
       stage: job.stage,
       dDay: job.dDay,
       company: job.company,
-      description: job.title,
+      title: job.title,
       onCardClick: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => JobDetailPage(postingId: job.id)),
       ),
