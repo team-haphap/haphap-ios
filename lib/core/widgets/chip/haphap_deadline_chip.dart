@@ -70,40 +70,36 @@ class HapHapDeadlineChip extends StatelessWidget {
     }
     // 홈 카드는 디자인대로 '발표' 없이 "{전형명} {D-day}"(예: 2차 면접 확인 중).
     final stageText = stage;
-    return LayoutBuilder(
-      builder: (context, constraints) => _pill(
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
+    // LayoutBuilder를 쓰면 홈 가로 목록(IntrinsicHeight)에서 레이아웃이 깨진다.
+    return _pill(
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              dDay.isEmpty ? stageText : '$stageText ',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              softWrap: false,
+              style: style.copyWith(color: AppColors.gray600),
+            ),
+          ),
+          if (dDay.isNotEmpty) ...[
+            const SizedBox(width: 2),
+            // 라벨(D-2, 확인 중, 마감)은 항상 보이게 두되, 비정상적으로 긴
+            // 값이 와도 칩 밖으로 넘치지 않게 폭을 제한한다(카드 칩 폭 약 143).
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 90),
               child: Text(
-                dDay.isEmpty ? stageText : '$stageText ',
+                dDay,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 softWrap: false,
-                style: style.copyWith(color: AppColors.gray600),
+                style: style.copyWith(color: AppColors.gray700),
               ),
             ),
-            if (dDay.isNotEmpty) ...[
-              const SizedBox(width: 2),
-              // 라벨은 우선 보여주되, 비정상적으로 길어도 칩 밖으로 넘치지 않게.
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: constraints.maxWidth.isFinite
-                      ? (constraints.maxWidth - 14) * 0.7
-                      : double.infinity,
-                ),
-                child: Text(
-                  dDay,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  softWrap: false,
-                  style: style.copyWith(color: AppColors.gray700),
-                ),
-              ),
-            ],
           ],
-        ),
+        ],
       ),
     );
   }

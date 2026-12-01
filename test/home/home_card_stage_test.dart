@@ -11,6 +11,8 @@ void main() {
     expect(homeCardStage('서류', null), (stage: '', dDay: ''));
     expect(homeCardStage('서류', 'D-2'), (stage: '서류', dDay: 'D-2'));
     expect(homeCardStage('서류', '확인 중'), (stage: '서류', dDay: '확인 중'));
+    // 실제 서버 값: "발표 확인 중"
+    expect(homeCardStage('2차 면접', '발표 확인 중'), (stage: '2차 면접', dDay: '확인 중'));
   });
 
   Future<void> pumpCard(WidgetTester t, String stage, String dDay) =>
@@ -55,5 +57,41 @@ void main() {
     expect(find.text('2차 실무진 면접전형 '), findsOneWidget);
     expect(find.text('확인 중'), findsOneWidget);
     expect(find.textContaining('발표'), findsNothing);
+  });
+
+  testWidgets('홈 가로 목록(IntrinsicHeight) 안에서도 카드가 그려진다', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final d in ['확인 중', 'D-2', '마감'])
+                    SizedBox(
+                      width: 155,
+                      child: HapHapCard(
+                        type: CardType.big,
+                        categoryOnImage: true,
+                        imageUrl: '',
+                        category: '기획',
+                        stage: d == '마감' ? '' : '서류',
+                        dDay: d,
+                        company: '카카오',
+                        description: '공고',
+                        onCardClick: () {},
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(t.takeException(), isNull);
+    expect(find.text('카카오'), findsNWidgets(3));
   });
 }
