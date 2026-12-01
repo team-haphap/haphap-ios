@@ -1,0 +1,56 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:haphap_ios/core/network/session_expired_notifier.dart';
+import 'package:haphap_ios/core/network/token_authenticator.dart';
+import 'package:haphap_ios/core/network/token_reissuer.dart';
+import 'package:haphap_ios/data/local/datasource/api/local_token_data_source.dart';
+import 'package:haphap_ios/data/remote/service/auth_service.dart';
+
+class _EmptyTokens implements LocalTokenDataSource {
+  bool cleared = false;
+  @override
+  Future<String?> getAccessToken() async => null;
+  @override
+  Future<String?> getRefreshToken() async => null;
+  @override
+  Future<void> setAccessToken(String a) async {}
+  @override
+  Future<void> setRefreshToken(String r) async {}
+  @override
+  Future<void> clearTokens() async => cleared = true;
+}
+
+class _Handler extends ErrorInterceptorHandler {
+  DioException? passed;
+  @override
+  void next(DioException err) => passed = err;
+}
+
+void main() {
+  test('토큰 없이 보낸 로그인 요청의 401은 세션 만료로 처리하지 않는다', () async {
+    final tokens = _EmptyTokens();
+    final notifier = SessionExpiredNotifier();
+    var expired = 0;
+    final sub = notifier.event.listen((_) => expired++);
+    final dio = Dio();
+    final auth = TokenAuthenticator(
+      tokens,
+      dio,
+      notifier,
+      TokenReissuer(tokens, AuthService(dio)),
+    );
+    final req = RequestOptions(path: '/api/v1/auth/kakao');
+    final err = DioException.badResponse(
+      statusCode: 401,
+      requestOptions: req,
+      response: Response(requestOptions: req, statusCode: 401),
+    );
+    final handler = _Handler();
+    await auth.onError(err, handler);
+    await Future<void>.delayed(Duration.zero);
+    expect(handler.passed, same(err));
+    expect(expired, 0);
+    expect(tokens.cleared, isFalse);
+    await sub.cancel();
+  });
+}

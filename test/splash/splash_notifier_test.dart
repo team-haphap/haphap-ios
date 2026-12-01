@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haphap_ios/core/network/network_riverpod.dart';
+import 'package:haphap_ios/core/network/token_reissuer.dart';
 import 'package:haphap_ios/data/local/datasource/api/local_token_data_source.dart';
 import 'package:haphap_ios/data/remote/dto/auth/reissue_response_dto.dart';
 import 'package:haphap_ios/data/remote/dto/base_response.dart';
@@ -18,7 +19,8 @@ String jwt(DateTime exp) {
 }
 
 class _Tokens implements LocalTokenDataSource {
-  _Tokens(this.access, this.refresh);
+  _Tokens(this.access, this.refresh, {this.failRefreshSave = false});
+  final bool failRefreshSave;
   String? access;
   String? refresh;
   bool cleared = false;
@@ -29,7 +31,11 @@ class _Tokens implements LocalTokenDataSource {
   @override
   Future<void> setAccessToken(String a) async => access = a;
   @override
-  Future<void> setRefreshToken(String r) async => refresh = r;
+  Future<void> setRefreshToken(String r) async {
+    if (failRefreshSave) throw Exception('keychain write failed');
+    refresh = r;
+  }
+
   @override
   Future<void> clearTokens() async {
     cleared = true;
@@ -74,7 +80,7 @@ Future<bool?> _run(_Tokens tokens, _Auth auth) async {
   final c = ProviderContainer(
     overrides: [
       localTokenDataSourceProvider.overrideWithValue(tokens),
-      splashAuthServiceProvider.overrideWithValue(auth),
+      reissueAuthServiceProvider.overrideWithValue(auth),
     ],
   );
   addTearDown(c.dispose);
@@ -120,5 +126,22 @@ void main() {
     expect(isJwtExpired(jwt(future), now), isFalse);
     expect(isJwtExpired(jwt(past), now), isTrue);
     expect(isJwtExpired('not-a-jwt', now), isFalse);
+  });
+  test('AT가 JWT가 아니어도 RT가 없으면 로그인', () async {
+    expect(await _run(_Tokens('not-a-jwt', null), _Auth(null)), isFalse);
+  });
+  test('재발급 후 RT 저장 실패 → 토큰 전부 삭제하고 로그인', () async {
+    final t = _Tokens(jwt(past), 'r', failRefreshSave: true);
+    expect(await _run(t, _Auth(null)), isFalse);
+    expect(t.cleared, isTrue);
+    expect(t.access, isNull);
+  });
+  test('동시에 재발급을 요청해도 서버에는 한 번만 보낸다', () async {
+    final t = _Tokens(jwt(past), 'r');
+    final auth = _Auth(null);
+    final reissuer = TokenReissuer(t, auth);
+    final results = await Future.wait([reissuer.reissue(), reissuer.reissue()]);
+    expect(results, everyElement(ReissueOutcome.success));
+    expect(auth.calls, 1);
   });
 }

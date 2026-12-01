@@ -31,7 +31,7 @@ void main() {
         HapHapCard(
           type: CardType.small,
           imageUrl: '',
-          category: '개발·데이터 엔지니어링',
+          category: '개발·데이터 엔지니어링 플랫폼 인프라',
           stage: long,
           dDay: 'D-12',
           company: '카카오',

@@ -62,23 +62,32 @@ class HapHapCard extends StatelessWidget {
                 // Compose Row는 공간이 모자라면 자식을 줄이지만 Flutter Row는
                 // 카드 밖으로 넘친다. 칩을 Flexible로 감싸 카드 폭 안에서
                 // 줄어들고, 글자는 말줄임 없이 줄바꿈된다(Android와 같음).
-                Row(
-                  // Android Row 기본값(Top)처럼 칩이 줄바꿈돼도 위쪽에 맞춘다.
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 카테고리 칩은 쪼개지지 않게 원래 폭을 쓰고(Android Row와
-                    // 같이 먼저 자리 잡음), D-day 칩이 남은 폭 안에서 줄바꿈된다.
-                    if (category.trim().isNotEmpty)
-                      HapHapStatusChip(
-                        text: category,
-                        type: StatusChipType.category,
-                      ),
-                    const SizedBox(width: 4),
-                    if (stage.trim().isNotEmpty || dDay.trim().isNotEmpty)
-                      Flexible(
-                        child: HapHapDeadlineChip(stage: stage, dDay: dDay),
-                      ),
-                  ],
+                LayoutBuilder(
+                  builder: (context, constraints) => Row(
+                    // Android Row 기본값(Top)처럼 칩이 줄바꿈돼도 위쪽에 맞춘다.
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 카테고리 칩은 쪼개지지 않게 원래 폭을 쓰고(Android Row와
+                      // 같이 먼저 자리 잡음), D-day 칩이 남은 폭 안에서 줄바꿈된다.
+                      // 카테고리가 비정상적으로 길어도 카드 밖으로 넘치지 않게
+                      // 카드 폭의 절반까지만 쓴다.
+                      if (category.trim().isNotEmpty)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: constraints.maxWidth / 2,
+                          ),
+                          child: HapHapStatusChip(
+                            text: category,
+                            type: StatusChipType.category,
+                          ),
+                        ),
+                      const SizedBox(width: 4),
+                      if (stage.trim().isNotEmpty || dDay.trim().isNotEmpty)
+                        Flexible(
+                          child: HapHapDeadlineChip(stage: stage, dDay: dDay),
+                        ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Padding(

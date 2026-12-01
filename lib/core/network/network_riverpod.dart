@@ -7,8 +7,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../data/local/datasource/api/local_token_data_source.dart';
 import '../../data/local/datasource/impl/local_token_data_source_impl.dart';
 import 'auth_interceptor.dart';
+import '../../data/remote/service/auth_service.dart';
 import 'session_expired_notifier.dart';
 import 'token_authenticator.dart';
+import 'token_reissuer.dart';
 
 final secureStorageProvider = Provider<FlutterSecureStorage>(
   (_) => const FlutterSecureStorage(),
@@ -57,6 +59,19 @@ final plainDioProvider = Provider<Dio>((ref) {
   return plainDio;
 });
 
+/// 재발급 API용 [AuthService] (세션 만료 처리가 없는 [plainDioProvider] 사용).
+final reissueAuthServiceProvider = Provider<AuthService>(
+  (ref) => AuthService(ref.read(plainDioProvider)),
+);
+
+/// 스플래시와 [TokenAuthenticator]가 함께 쓰는 재발급기 — 동시에 재발급하지 않게.
+final tokenReissuerProvider = Provider<TokenReissuer>(
+  (ref) => TokenReissuer(
+    ref.read(localTokenDataSourceProvider),
+    ref.read(reissueAuthServiceProvider),
+  ),
+);
+
 final dioProvider = Provider<Dio>((ref) {
   final tokenDataSource = ref.read(localTokenDataSourceProvider);
   final plainDio = ref.read(plainDioProvider);
@@ -64,7 +79,12 @@ final dioProvider = Provider<Dio>((ref) {
   final dio = Dio(_baseOptions());
   dio.interceptors.addAll([
     AuthInterceptor(tokenDataSource),
-    TokenAuthenticator(tokenDataSource, plainDio, sessionExpiredNotifier),
+    TokenAuthenticator(
+      tokenDataSource,
+      plainDio,
+      sessionExpiredNotifier,
+      ref.read(tokenReissuerProvider),
+    ),
   ]);
   _addLogging(dio);
 

@@ -1,9 +1,8 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 
 import '../../data/local/datasource/api/local_token_data_source.dart';
-import '../../data/remote/service/auth_service.dart';
 import 'session_expired_notifier.dart';
+import 'token_reissuer.dart';
 
 const _authorization = 'Authorization';
 const _bearerPrefix = 'Bearer';
@@ -22,12 +21,13 @@ class TokenAuthenticator extends QueuedInterceptor {
     this._tokenDataSource,
     this._plainDio,
     this._sessionExpiredNotifier,
-  ) : _authService = AuthService(_plainDio);
+    this._reissuer,
+  );
 
   final LocalTokenDataSource _tokenDataSource;
   final Dio _plainDio;
-  final AuthService _authService;
   final SessionExpiredNotifier _sessionExpiredNotifier;
+  final TokenReissuer _reissuer;
 
   @override
   Future<void> onError(
@@ -43,6 +43,13 @@ class TokenAuthenticator extends QueuedInterceptor {
 
     final failedAccessToken = (request.headers[_authorization] as String?)
         ?.replaceFirst('$_bearerPrefix ', '');
+
+    // 토큰 없이 보낸 요청(카카오·애플 로그인 등)의 401은 세션 만료가 아니라
+    // 그 요청 자체의 실패다. 세션 만료로 처리하면 로그인 화면에서 앱이
+    // 재시작돼 실패 토스트 흐름이 끊긴다.
+    if (failedAccessToken == null || failedAccessToken.isEmpty) {
+      return handler.next(err);
+    }
     final currentAccessToken = await _tokenDataSource.getAccessToken();
 
     // 다른 요청이 이미 재발급을 마친 경우 새 토큰으로 재시도
@@ -55,32 +62,24 @@ class TokenAuthenticator extends QueuedInterceptor {
     // 다른 요청이 이미 세션을 만료시킨 경우(토큰을 들고 나갔는데 지금은 비어 있음).
     // Android는 `Channel.CONFLATED`가 중복 이벤트를 합쳐주지만, 여기서는 broadcast
     // 스트림이라 직접 막지 않으면 로그인 화면 재시작이 요청 수만큼 일어난다.
-    if (failedAccessToken != null &&
-        failedAccessToken.isNotEmpty &&
-        (currentAccessToken == null || currentAccessToken.isEmpty)) {
+    if (currentAccessToken == null || currentAccessToken.isEmpty) {
       return handler.next(err);
     }
 
-    final refreshToken = await _tokenDataSource.getRefreshToken();
-    if (refreshToken == null || refreshToken.isEmpty) {
-      await _expireSession();
-      return handler.next(err);
-    }
-
-    try {
-      final tokens = (await _authService.postReissue(
-        '$_bearerPrefix $refreshToken',
-      )).checkData();
-      await _tokenDataSource.setAccessToken(tokens.accessToken);
-      await _tokenDataSource.setRefreshToken(tokens.refreshToken);
-      return _retry(request, tokens.accessToken, err, handler);
-    } catch (e) {
-      debugPrint('token reissue failed: $e');
-      // refreshToken이 무효한 경우에만 세션 만료 처리 (네트워크 오류, 5xx는 토큰 유지)
-      if (e is DioException && e.response?.statusCode == _httpUnauthorized) {
-        await _expireSession();
-      }
-      return handler.next(err);
+    switch (await _reissuer.reissue()) {
+      case ReissueOutcome.success:
+        final accessToken = await _tokenDataSource.getAccessToken();
+        if (accessToken == null || accessToken.isEmpty) {
+          return handler.next(err);
+        }
+        return _retry(request, accessToken, err, handler);
+      case ReissueOutcome.expired:
+        // refreshToken이 없거나 무효한 경우에만 세션 만료 처리
+        _sessionExpiredNotifier.notifySessionExpired();
+        return handler.next(err);
+      case ReissueOutcome.unknown:
+        // 네트워크 오류, 5xx는 토큰 유지
+        return handler.next(err);
     }
   }
 
@@ -98,10 +97,5 @@ class TokenAuthenticator extends QueuedInterceptor {
     } on DioException catch (e) {
       handler.next(e);
     }
-  }
-
-  Future<void> _expireSession() async {
-    await _tokenDataSource.clearTokens();
-    _sessionExpiredNotifier.notifySessionExpired();
   }
 }

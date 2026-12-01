@@ -1,23 +1,15 @@
 import 'dart:convert';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/network_riverpod.dart';
-import '../../data/local/datasource/api/local_token_data_source.dart';
-import '../../data/remote/service/auth_service.dart';
+import '../../core/network/token_reissuer.dart';
 
 const _minSplashDelay = Duration(milliseconds: 2000);
-const _httpUnauthorized = 401;
 
 /// 만료 직전 토큰으로 홈에 들어가자마자 401이 나는 것을 막는 여유 시간.
 const _expiryMargin = Duration(seconds: 30);
-
-/// 스플래시 토큰 재발급용 [AuthService] — 세션 만료 처리가 없는 Dio를 쓴다.
-final splashAuthServiceProvider = Provider<AuthService>(
-  (ref) => AuthService(ref.read(plainDioProvider)),
-);
 
 class SplashState {
   const SplashState({this.isLoggedIn});
@@ -31,10 +23,14 @@ class SplashState {
 /// - 만료됐으면 Refresh Token으로 재발급 후 홈
 /// - Refresh Token이 없거나 만료(재발급 401)면 로그인
 /// 네트워크 오류 등으로 재발급 결과를 알 수 없으면 토큰을 지우지 않고 홈으로
-/// 보낸다(이후 요청에서 [TokenAuthenticator]가 같은 규칙으로 다시 처리).
+/// 보낸다(이후 요청에서 TokenAuthenticator가 같은 규칙으로 다시 처리).
+/// 재발급은 [TokenReissuer]를 거쳐 일반 API의 재발급과 겹치지 않는다.
 class SplashNotifier extends AutoDisposeNotifier<SplashState> {
+  bool _disposed = false;
+
   @override
   SplashState build() {
+    ref.onDispose(() => _disposed = true);
     _checkLoginState();
     return const SplashState();
   }
@@ -51,6 +47,8 @@ class SplashNotifier extends AutoDisposeNotifier<SplashState> {
       // 토큰 확인이 실패해도 스플래시에 멈춰 있으면 안 되니 로그인으로 보낸다.
       debugPrint('스플래시 토큰 확인 실패: $e');
     }
+    // 그 사이 세션 만료로 앱이 재시작됐으면 이 화면은 이미 사라졌다.
+    if (_disposed) return;
     state = SplashState(isLoggedIn: isLoggedIn);
   }
 
@@ -58,38 +56,23 @@ class SplashNotifier extends AutoDisposeNotifier<SplashState> {
     final tokens = ref.read(localTokenDataSourceProvider);
     final accessToken = await tokens.getAccessToken();
     final refreshToken = await tokens.getRefreshToken();
-    final hasAccess = accessToken != null && accessToken.isNotEmpty;
-    final hasRefresh = refreshToken != null && refreshToken.isNotEmpty;
 
-    if (hasAccess && !isJwtExpired(accessToken, DateTime.now())) return true;
-    if (!hasRefresh) {
-      if (hasAccess) await tokens.clearTokens();
+    // Refresh Token이 없으면 로그인 화면(화면설계서). AT만 남은 상태는 지운다.
+    if (refreshToken == null || refreshToken.isEmpty) {
+      if (accessToken != null && accessToken.isNotEmpty) {
+        await tokens.clearTokens();
+      }
       return false;
     }
-    return _reissue(tokens, refreshToken);
-  }
-
-  Future<bool> _reissue(
-    LocalTokenDataSource tokens,
-    String refreshToken,
-  ) async {
-    try {
-      final reissued =
-          (await ref
-                  .read(splashAuthServiceProvider)
-                  .postReissue('Bearer $refreshToken'))
-              .checkData();
-      await tokens.setAccessToken(reissued.accessToken);
-      await tokens.setRefreshToken(reissued.refreshToken);
-      return true;
-    } on DioException catch (e) {
-      if (e.response?.statusCode == _httpUnauthorized) {
-        await tokens.clearTokens();
-        return false;
-      }
-      debugPrint('스플래시 토큰 재발급 실패(토큰 유지): $e');
+    if (accessToken != null &&
+        accessToken.isNotEmpty &&
+        !isJwtExpired(accessToken, DateTime.now())) {
       return true;
     }
+    return switch (await ref.read(tokenReissuerProvider).reissue()) {
+      ReissueOutcome.success || ReissueOutcome.unknown => true,
+      ReissueOutcome.expired => false,
+    };
   }
 }
 
