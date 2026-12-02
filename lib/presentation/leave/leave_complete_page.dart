@@ -35,12 +35,15 @@ class LeaveCompletePage extends StatelessWidget {
               ),
               const Spacer(flex: 132),
               // 디자인 콘텐츠 폭 320 중 210 — 화면 폭 비율로 크기를 맞춘다.
-              FractionallySizedBox(
-                widthFactor: 210 / 320,
-                child: AspectRatio(
-                  aspectRatio: 1,
+              Center(
+                child: SizedBox(
+                  width: 210,
+                  height: 211,
                   child: Image.asset(
-                    'assets/images/register/img_register_check.png',
+                    'assets/images/setting/leave_complete.png',
+                    fit: BoxFit.contain,
+                    cacheWidth: (210 * MediaQuery.devicePixelRatioOf(context))
+                        .ceil(),
                   ),
                 ),
               ),

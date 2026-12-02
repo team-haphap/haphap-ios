@@ -11,15 +11,17 @@ class SettingTopBar extends StatelessWidget {
     super.key,
     required this.onBackClick,
     this.isText = true,
+    this.title = '설정',
   });
 
   final VoidCallback onBackClick;
   final bool isText;
+  final String title;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.only(top: 12, bottom: 10),
       child: Row(
         children: [
           NoRippleClickable(
@@ -29,7 +31,7 @@ class SettingTopBar extends StatelessWidget {
           const SizedBox(width: 10),
           if (isText)
             Text(
-              '설정',
+              title,
               style: AppTextStyles.subtitleBold20.copyWith(
                 color: AppColors.gray800,
               ),
