@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haphap_ios/core/fcm/haphap_notification.dart';
+import 'package:haphap_ios/core/fcm/notification_destination.dart';
 import 'package:haphap_ios/core/network/network_riverpod.dart';
 import 'package:haphap_ios/core/network/token_reissuer.dart';
 import 'package:haphap_ios/data/local/datasource/api/local_token_data_source.dart';
@@ -126,6 +128,95 @@ Future<bool?> _run(_Tokens tokens, _Auth auth) async {
 void main() {
   final future = DateTime.now().add(const Duration(hours: 1));
   final past = DateTime.now().subtract(const Duration(hours: 1));
+
+  Map<String, Object> card(int id, int daysAgo, {bool confirmed = false}) => {
+    'registrationId': id,
+    'approvedAt': DateTime.now()
+        .subtract(Duration(days: daysAgo))
+        .toIso8601String(),
+    'confirmed': confirmed,
+  };
+
+  Future<SplashState> startWithCards(
+    List<Map<String, Object>> cards, {
+    NotificationDestination? notification,
+  }) async {
+    pendingNotification.value = notification;
+    addTearDown(() => pendingNotification.value = null);
+    final requests = <RequestOptions>[];
+    final dio = Dio();
+    addTearDown(dio.close);
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          requests.add(request);
+          handler.resolve(
+            Response(
+              requestOptions: request,
+              statusCode: 200,
+              data: {
+                'status': 200,
+                'code': 'OK',
+                'message': 'ok',
+                'data': {'passCards': cards},
+              },
+            ),
+          );
+        },
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        localTokenDataSourceProvider.overrideWithValue(
+          _Tokens(jwt(future), 'r'),
+        ),
+        dioProvider.overrideWithValue(dio),
+      ],
+    );
+    addTearDown(container.dispose);
+    final sub = container.listen(splashProvider, (_, _) {});
+    addTearDown(sub.close);
+    await Future<void>.delayed(const Duration(milliseconds: 2100));
+    expect(
+      requests.map((request) => (request.method, request.path)),
+      notification == null
+          ? [('GET', '/api/v1/pass-cards/unconfirmed')]
+          : isEmpty,
+    );
+    return container.read(splashProvider);
+  }
+
+  test('서버의 확인 완료 카드와 만료 카드를 제외하고 최신 미확인 카드를 고른다', () async {
+    final state = await startWithCards([
+      card(42, 0, confirmed: true),
+      card(21, 3),
+      card(37, 1),
+      card(78, 8),
+    ]);
+    expect(state.registrationId, 37);
+    expect(state.openPassCardStorage, isFalse);
+  });
+
+  test('인증 승인 푸시가 있으면 앱 실행 자동 노출을 건너뛴다', () async {
+    final state = await startWithCards([
+      card(37, 1),
+    ], notification: const CardNotification(9));
+    expect(state.registrationId, isNull);
+    expect(state.openPassCardStorage, isFalse);
+    expect(pendingNotification.value, isA<CardNotification>());
+  });
+
+  test('7일을 넘긴 미확인 카드만 있으면 보관함을 연다', () async {
+    final state = await startWithCards([card(42, 8)]);
+    expect(state.registrationId, isNull);
+    expect(state.openPassCardStorage, isTrue);
+  });
+
+  test('7일을 넘긴 카드가 이미 확인됐으면 홈을 연다', () async {
+    final state = await startWithCards([card(42, 8, confirmed: true)]);
+    expect(state.registrationId, isNull);
+    expect(state.openPassCardStorage, isFalse);
+  });
 
   test('유효한 Access Token → 홈 (재발급 안 함)', () async {
     final auth = _Auth(null);

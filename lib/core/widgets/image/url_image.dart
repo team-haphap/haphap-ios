@@ -16,6 +16,7 @@ class UrlImage extends StatelessWidget {
     this.width,
     this.height,
     this.placeholderAsset,
+    this.placeholderColor = AppColors.gray50,
     this.crossfade = true,
     this.onSuccess,
   });
@@ -25,6 +26,7 @@ class UrlImage extends StatelessWidget {
   final double? width;
   final double? height;
   final String? placeholderAsset;
+  final Color placeholderColor;
   final bool crossfade;
   final VoidCallback? onSuccess;
 
@@ -65,7 +67,7 @@ class UrlImage extends StatelessWidget {
       return Image.asset(asset, fit: fit, width: width, height: height);
     }
     return ColoredBox(
-      color: AppColors.gray50,
+      color: placeholderColor,
       child: SizedBox(width: width, height: height),
     );
   }

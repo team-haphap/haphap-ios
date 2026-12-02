@@ -12,12 +12,13 @@ import '../../../core/widgets/button/haphap_basic_button.dart';
 import '../../../core/widgets/chip/haphap_filter_chip.dart';
 import '../../../core/widgets/error/haphap_error_view.dart';
 import '../../../core/widgets/haphap_nav_bar.dart';
-import '../../../core/widgets/image/url_image.dart';
 import '../../../core/widgets/skeleton/haphap_skeleton_box.dart';
 import '../../../core/widgets/toast/haphap_toast_trigger.dart';
 import '../../../core/widgets/toast/haphap_toast_visuals.dart';
 import '../../../core/widgets/toast/toast_bottom_inset.dart';
 import '../../mypage/mypage_navigation.dart';
+import '../widgets/pass_card_image.dart';
+import '../widgets/pass_card_save_button.dart';
 import 'pass_card_detail_notifier.dart';
 
 /// 합격카드 (Android `PassCardDetailScreen.kt`에 대응).
@@ -27,9 +28,11 @@ class PassCardDetailPage extends ConsumerStatefulWidget {
     super.key,
     required this.registrationId,
     this.selectFirstStage = false,
+    this.isCelebration = false,
   });
 
   final int registrationId;
+  final bool isCelebration;
 
   /// 보관함에서 들어오면 전형 순서상 첫 전형을 기본으로 보여준다.
   final bool selectFirstStage;
@@ -41,7 +44,7 @@ class PassCardDetailPage extends ConsumerStatefulWidget {
 class _PassCardDetailPageState extends ConsumerState<PassCardDetailPage> {
   final _cardKey = GlobalKey();
   final _imageSaver = const ImageSaver();
-  var _isSaving = false;
+  int _pendingSaves = 0;
 
   PassCardDetailArgs get _args => (
     registrationId: widget.registrationId,
@@ -49,23 +52,24 @@ class _PassCardDetailPageState extends ConsumerState<PassCardDetailPage> {
   );
 
   Future<void> _save() async {
-    if (_isSaving) return;
+    if (!ref.read(passCardDetailProvider(_args)).isSaveEnabled) return;
     final boundary =
         _cardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) return;
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
-    _isSaving = true;
+    setState(() => _pendingSaves++);
     try {
-      // Android도 권한 거부 시 토스트 없이 끝난다.
-      if (!await _imageSaver.requestAccess()) return;
-      await _imageSaver.saveToGallery(boundary, pixelRatio: pixelRatio);
+      if (!await _imageSaver.saveToGallery(boundary, pixelRatio: pixelRatio)) {
+        return;
+      }
+      if (!mounted) return;
       showHapHapToast(
         const HapHapToastVisuals(message: '합격 카드 저장 완료!', isAlarm: false),
       );
     } catch (e) {
       debugPrint('합격카드 저장 실패: $e');
     } finally {
-      _isSaving = false;
+      if (mounted) setState(() => _pendingSaves--);
     }
   }
 
@@ -97,32 +101,41 @@ class _PassCardDetailPageState extends ConsumerState<PassCardDetailPage> {
               child: state.isError
                   ? const HapHapErrorView(topPadding: 100)
                   : SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const SizedBox(height: 12),
-                          if (state.isInitialLoading || card == null)
-                            const _TitleSkeleton()
-                          else ...[
-                            Text(
-                              '${card.userName}님의 합격을 축하드려요!',
-                              style: AppTextStyles.subtitleBold22.copyWith(
-                                color: AppColors.gray800,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '기다려온 순간, 진심으로 축하드려요',
-                              style: AppTextStyles.bodySemiBold13.copyWith(
-                                color: AppColors.gray400,
-                              ),
-                            ),
-                          ],
-                          if (state.showsStageChips && card != null) ...[
-                            const SizedBox(height: 12),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: state.isInitialLoading || card == null
+                                ? const _TitleSkeleton()
+                                : Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${card.userName}님의 합격을 축하드려요!',
+                                        style: AppTextStyles.subtitleBold22
+                                            .copyWith(color: AppColors.gray800),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '기다려온 순간, 진심으로 축하드려요',
+                                        style: AppTextStyles.bodySemiBold13
+                                            .copyWith(color: AppColors.gray400),
+                                      ),
+                                    ],
+                                  ),
+                          ),
+                          if (!widget.isCelebration &&
+                              state.showsStageChips &&
+                              card != null) ...[
+                            const SizedBox(height: 20),
                             SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
                               child: Row(
                                 children: [
                                   for (final stage in card.stages) ...[
@@ -132,7 +145,6 @@ class _PassCardDetailPageState extends ConsumerState<PassCardDetailPage> {
                                       content: FilterChipTextContent(
                                         stage.stageName,
                                       ),
-                                      selectedColor: AppColors.primary100,
                                       isFilterSelected:
                                           stage.registrationId ==
                                           state.selectedRegistrationId,
@@ -144,74 +156,44 @@ class _PassCardDetailPageState extends ConsumerState<PassCardDetailPage> {
                               ),
                             ),
                           ],
-                          const SizedBox(height: 12),
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              left: 12,
-                              right: 12,
-                              bottom: 20,
-                            ),
-                            child: AspectRatio(
-                              aspectRatio: 296 / 524,
-                              child:
-                                  state.isInitialLoading ||
-                                      state.isCardLoading ||
-                                      card == null
-                                  ? const HapHapSkeletonBox(radius: 18)
-                                  : RepaintBoundary(
-                                      key: _cardKey,
-                                      child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(18),
-                                        child: Stack(
-                                          fit: StackFit.expand,
-                                          children: [
-                                            UrlImage(
-                                              url: card.backgroundImageUrl,
-                                              fit: BoxFit.cover,
-                                              crossfade: false,
-                                              onSuccess:
-                                                  notifier.onBackgroundLoaded,
-                                            ),
-                                            Padding(
-                                              padding: const EdgeInsets.only(
-                                                left: 22,
-                                                right: 22,
-                                                top: 26,
-                                              ),
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  UrlImage(
-                                                    url: card.logoUrl,
-                                                    height: 44,
-                                                    crossfade: false,
-                                                    onSuccess:
-                                                        notifier.onLogoLoaded,
-                                                  ),
-                                                  const SizedBox(height: 12),
-                                                  Text(
-                                                    '${card.companyName} ${card.recruitName}',
-                                                    maxLines: 2,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: AppTextStyles
-                                                        .bodyBold18
-                                                        .copyWith(
-                                                          color: AppColors
-                                                              .primary100,
-                                                        ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                            ),
+                          SizedBox(
+                            height: widget.isCelebration
+                                ? 12
+                                : state.showsStageChips
+                                ? 22
+                                : 78,
                           ),
+                          Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: widget.isCelebration ? 32 : 20,
+                            ),
+                            child:
+                                state.isInitialLoading ||
+                                    state.isCardLoading ||
+                                    card == null
+                                ? AspectRatio(
+                                    aspectRatio: widget.isCelebration
+                                        ? 296 / 524
+                                        : 320 / 440,
+                                    child: const HapHapSkeletonBox(radius: 18),
+                                  )
+                                : RepaintBoundary(
+                                    key: _cardKey,
+                                    child: PassCardImage(
+                                      key: ValueKey(card.id),
+                                      compact: !widget.isCelebration,
+                                      backgroundUrl: card.backgroundImageUrl,
+                                      logoUrl: card.logoUrl,
+                                      title:
+                                          '${card.companyName} ${card.recruitName}',
+                                      onBackgroundLoaded: () =>
+                                          notifier.onBackgroundLoaded(card.id),
+                                      onLogoLoaded: () =>
+                                          notifier.onLogoLoaded(card.id),
+                                    ),
+                                  ),
+                          ),
+                          const SizedBox(height: 20),
                         ],
                       ),
                     ),
@@ -243,12 +225,9 @@ class _PassCardDetailPageState extends ConsumerState<PassCardDetailPage> {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: HapHapBasicButton(
-                          text: '저장하기',
-                          textStyle: AppTextStyles.bodyBold18,
-                          colorType: HapHapButtonTypePrimary(
-                            enabled: state.isSaveEnabled,
-                          ),
+                        child: PassCardSaveButton(
+                          enabled: state.isSaveEnabled,
+                          isSaving: _pendingSaves > 0,
                           onClick: _save,
                         ),
                       ),

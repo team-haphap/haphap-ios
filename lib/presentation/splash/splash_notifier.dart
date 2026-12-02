@@ -3,8 +3,11 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/fcm/haphap_notification.dart';
 import '../../core/network/network_riverpod.dart';
 import '../../core/network/token_reissuer.dart';
+import '../../core/util/result.dart';
+import '../mypage/mypage_riverpod.dart';
 
 const _minSplashDelay = Duration(milliseconds: 2000);
 
@@ -12,10 +15,16 @@ const _minSplashDelay = Duration(milliseconds: 2000);
 const _expiryMargin = Duration(seconds: 30);
 
 class SplashState {
-  const SplashState({this.isLoggedIn});
+  const SplashState({
+    this.isLoggedIn,
+    this.registrationId,
+    this.openPassCardStorage = false,
+  });
 
   /// null이면 아직 확인 중.
   final bool? isLoggedIn;
+  final int? registrationId;
+  final bool openPassCardStorage;
 }
 
 /// 화면설계서 '스플래시' — 앱 실행 시 2초 노출하고 그 사이 토큰을 확인한다.
@@ -36,20 +45,56 @@ class SplashNotifier extends AutoDisposeNotifier<SplashState> {
   }
 
   Future<void> _checkLoginState() async {
-    var isLoggedIn = false;
+    var startup = const SplashState(isLoggedIn: false);
+    final minimumDelay = Future<void>.delayed(_minSplashDelay);
     try {
-      final results = await Future.wait([
-        _resolveLoginState(),
-        Future<void>.delayed(_minSplashDelay).then((_) => false),
-      ]);
-      isLoggedIn = results.first;
+      startup = await _resolveStartup();
     } catch (e) {
       // 토큰 확인이 실패해도 스플래시에 멈춰 있으면 안 되니 로그인으로 보낸다.
       debugPrint('스플래시 토큰 확인 실패: $e');
     }
+    await minimumDelay;
     // 그 사이 세션 만료로 앱이 재시작됐으면 이 화면은 이미 사라졌다.
     if (_disposed) return;
-    state = SplashState(isLoggedIn: isLoggedIn);
+    state = startup;
+  }
+
+  Future<SplashState> _resolveStartup() async {
+    final loggedIn = await _resolveLoginState();
+    if (!loggedIn) return const SplashState(isLoggedIn: false);
+    const home = SplashState(isLoggedIn: true);
+    if (_disposed || pendingNotification.value != null) return home;
+
+    try {
+      return await _resolvePassCard().timeout(
+        const Duration(seconds: 4),
+        onTimeout: () => home,
+      );
+    } catch (_) {
+      return home;
+    }
+  }
+
+  Future<SplashState> _resolvePassCard() async {
+    const home = SplashState(isLoggedIn: true);
+    final result = await ref
+        .read(passCardRepositoryProvider)
+        .getUnconfirmedPassCards();
+    if (result case Ok(:final value)) {
+      final cutoff = DateTime.now().subtract(const Duration(days: 7));
+      final unconfirmed = value.where((card) => !card.confirmed).toList();
+      unconfirmed.sort((a, b) => b.approvedAt.compareTo(a.approvedAt));
+      if (unconfirmed.isNotEmpty) {
+        final newest = unconfirmed.first;
+        return newest.approvedAt.isBefore(cutoff)
+            ? const SplashState(isLoggedIn: true, openPassCardStorage: true)
+            : SplashState(
+                isLoggedIn: true,
+                registrationId: newest.registrationId,
+              );
+      }
+    }
+    return home;
   }
 
   Future<bool> _resolveLoginState() async {

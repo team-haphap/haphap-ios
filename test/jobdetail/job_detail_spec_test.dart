@@ -138,6 +138,22 @@ void main() {
     expect(repo.statistics.keys, [27]);
   });
 
+  test('공고 푸시로 열면 알림의 전형을 먼저 조회한다', () async {
+    start();
+    c.read(jobDetailProvider(7).notifier).setNotificationStage(28);
+    await _settle();
+    expect(c.read(jobDetailProvider(7)).selectedTab, 2);
+    expect(repo.statistics.keys, [28]);
+  });
+
+  test('푸시 전형이 공고의 목록에 없으면 현재 전형을 조회한다', () async {
+    start();
+    c.read(jobDetailProvider(7).notifier).setNotificationStage(999);
+    await _settle();
+    expect(c.read(jobDetailProvider(7)).selectedTab, 1);
+    expect(repo.statistics.keys, [27]);
+  });
+
   test('현재 전형이 없으면(시작 전) 첫 번째 전형', () async {
     repo.defaultStageId = null;
     start();

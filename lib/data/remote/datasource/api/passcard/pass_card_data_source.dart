@@ -11,5 +11,8 @@ abstract class PassCardDataSource {
     int registrationId,
   );
 
+  Future<BaseResponse<List<PassCardUnconfirmedItemDto>>>
+  getUnconfirmedPassCards();
+
   Future<void> patchPassCardConfirm(int registrationId);
 }

@@ -100,3 +100,29 @@ class PassCardStageResponseDto {
   final String stageName;
   final int orderIndex;
 }
+
+/// `GET /api/v1/pass-cards/unconfirmed` 응답 중 앱 시작에 필요한 필드.
+class PassCardUnconfirmedItemDto {
+  const PassCardUnconfirmedItemDto({
+    required this.registrationId,
+    required this.approvedAt,
+    required this.confirmed,
+  });
+
+  factory PassCardUnconfirmedItemDto.fromJson(Map<String, dynamic> json) =>
+      PassCardUnconfirmedItemDto(
+        registrationId: readInt(json['registrationId']),
+        approvedAt: DateTime.tryParse(readString(json['approvedAt'])),
+        confirmed: readBool(json['confirmed'], true),
+      );
+
+  final int registrationId;
+  final DateTime? approvedAt;
+  final bool confirmed;
+
+  static List<PassCardUnconfirmedItemDto> listFromJson(
+    Map<String, dynamic> json,
+  ) => readObjectList(
+    json['passCards'],
+  ).map(PassCardUnconfirmedItemDto.fromJson).toList();
+}

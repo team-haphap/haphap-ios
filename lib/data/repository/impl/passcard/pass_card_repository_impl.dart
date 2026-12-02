@@ -37,6 +37,22 @@ class PassCardRepositoryImpl implements PassCardRepository {
       });
 
   @override
+  Future<Result<List<PassCardUnconfirmedModel>>> getUnconfirmedPassCards() =>
+      runCatchingAsync(() async {
+        final response = await _dataSource.getUnconfirmedPassCards();
+        return [
+          for (final item in response.checkData())
+            if (item.approvedAt case final approvedAt?
+                when item.registrationId > 0)
+              PassCardUnconfirmedModel(
+                registrationId: item.registrationId,
+                approvedAt: approvedAt,
+                confirmed: item.confirmed,
+              ),
+        ];
+      });
+
+  @override
   Future<Result<void>> patchPassCardConfirm(int registrationId) =>
       runCatchingAsync(() => _dataSource.patchPassCardConfirm(registrationId));
 }

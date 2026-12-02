@@ -9,13 +9,14 @@ import '../../../core/image/image_saver.dart';
 import '../../../core/type/button_type.dart';
 import '../../../core/widgets/haphap_nav_bar.dart' show AppNavTab;
 import '../../../core/widgets/button/haphap_basic_button.dart';
-import '../../../core/widgets/image/url_image.dart';
 import '../../../core/widgets/toast/haphap_toast_trigger.dart';
 import '../../../core/widgets/toast/haphap_toast_visuals.dart';
 import '../../../core/widgets/toast/toast_bottom_inset.dart';
 import '../../../data/model/register/register_pass_card_model.dart';
 import '../../navigation/navigation_page.dart';
 import '../../navigation/navigation_riverpod.dart';
+import '../../passcard/widgets/pass_card_image.dart';
+import '../../passcard/widgets/pass_card_save_button.dart';
 
 /// Android `RegisterPassCardScreen.kt` + `RegisterPassCardViewModel.kt`에 대응.
 /// 합격 등록 후 보여주는 축하 카드 화면 — 등록 탭 위에 별도 destination으로
@@ -32,6 +33,7 @@ class RegisterPassCardPage extends StatefulWidget {
 class _RegisterPassCardPageState extends State<RegisterPassCardPage> {
   final _cardKey = GlobalKey();
   final _imageSaver = const ImageSaver();
+  int _pendingSaves = 0;
 
   bool _isBackgroundLoaded = false;
   bool _isLogoLoaded = false;
@@ -57,21 +59,25 @@ class _RegisterPassCardPageState extends State<RegisterPassCardPage> {
   }
 
   Future<void> _savePassCardImage() async {
+    if (!_isSaveEnabled) return;
     final boundary =
         _cardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) return;
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
 
-    // Android `onSavePermissionDenied`도 아직 토스트 없이 조용히 끝난다.
-    if (!await _imageSaver.requestAccess()) return;
-
+    setState(() => _pendingSaves++);
     try {
-      await _imageSaver.saveToGallery(boundary, pixelRatio: pixelRatio);
+      if (!await _imageSaver.saveToGallery(boundary, pixelRatio: pixelRatio)) {
+        return;
+      }
+      if (!mounted) return;
       showHapHapToast(
         const HapHapToastVisuals(message: '합격 카드 저장 완료!', isAlarm: false),
       );
     } catch (e) {
       debugPrint('이미지 저장에 실패했어요: $e');
+    } finally {
+      if (mounted) setState(() => _pendingSaves--);
     }
   }
 
@@ -111,55 +117,16 @@ class _RegisterPassCardPageState extends State<RegisterPassCardPage> {
                         right: 12,
                         bottom: 18,
                       ),
-                      child: AspectRatio(
-                        aspectRatio: 296 / 524,
-                        child: RepaintBoundary(
-                          key: _cardKey,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(18),
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                UrlImage(
-                                  url: passCard.backgroundImageUrl,
-                                  fit: BoxFit.cover,
-                                  crossfade: false,
-                                  onSuccess: _onBackgroundLoaded,
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                    left: 22,
-                                    right: 22,
-                                    top: 26,
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      UrlImage(
-                                        url: passCard.logoUrl,
-                                        fit: BoxFit.contain,
-                                        height: 44,
-                                        crossfade: false,
-                                        onSuccess: _onLogoLoaded,
-                                      ),
-                                      const SizedBox(height: 12),
-                                      Text(
-                                        '${passCard.companyName} ${passCard.recruitName}',
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTextStyles.bodyBold18
-                                            .copyWith(
-                                              color: AppColors.primary100,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                      child: RepaintBoundary(
+                        key: _cardKey,
+                        child: PassCardImage(
+                          compact: false,
+                          backgroundUrl: passCard.backgroundImageUrl,
+                          logoUrl: passCard.logoUrl,
+                          title:
+                              '${passCard.companyName} ${passCard.recruitName}',
+                          onBackgroundLoaded: _onBackgroundLoaded,
+                          onLogoLoaded: _onLogoLoaded,
                         ),
                       ),
                     ),
@@ -184,12 +151,9 @@ class _RegisterPassCardPageState extends State<RegisterPassCardPage> {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: HapHapBasicButton(
-                          text: '저장하기',
-                          textStyle: AppTextStyles.bodyBold18,
-                          colorType: HapHapButtonTypePrimary(
-                            enabled: _isSaveEnabled,
-                          ),
+                        child: PassCardSaveButton(
+                          enabled: _isSaveEnabled,
+                          isSaving: _pendingSaves > 0,
                           onClick: _savePassCardImage,
                         ),
                       ),

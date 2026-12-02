@@ -26,6 +26,7 @@ class PassCertificationDetailModel {
     this.rejectReason = '',
     this.imageUrls = const [],
     this.isResubmittable = true,
+    this.status = 'REJECTED',
   });
 
   final String companyName;
@@ -39,4 +40,5 @@ class PassCertificationDetailModel {
 
   /// 반려 상태이고 재제출 기한이 남았을 때만 true.
   final bool isResubmittable;
+  final String status;
 }

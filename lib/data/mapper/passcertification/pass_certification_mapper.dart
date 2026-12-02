@@ -30,5 +30,6 @@ extension VerificationItemResponseDtoMapper on VerificationItemResponseDto {
     rejectReason: rejectReason ?? '',
     imageUrls: submittedImageUrls,
     isResubmittable: status == 'REJECTED' && resubmittable,
+    status: status,
   );
 }
