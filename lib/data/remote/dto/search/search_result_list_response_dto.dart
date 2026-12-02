@@ -71,5 +71,9 @@ List<SearchResultItemDto> _parsePostings(Object? raw) {
       debugPrint('공고 한 건 파싱 실패(건너뜀): $error');
     }
   }
+  // 받은 항목이 전부 깨졌으면 '0건'이 아니라 실패로 본다(빈 화면·집계 방지).
+  if (list.isNotEmpty && result.isEmpty) {
+    throw const FormatException('postings 항목이 모두 깨짐');
+  }
   return result;
 }

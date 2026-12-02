@@ -197,13 +197,28 @@ void main() {
       expect(c.read(searchProvider).storedSearchText, '토스');
     });
 
-    test('검색 중 칩을 바꿔도 첫 검색이 성공하면 한 번 집계', () async {
+    test('검색 중 칩을 바꿔도 먼저 성공한 쪽에서 한 번만 집계', () async {
       await n.search('카카오', saveRecent: true);
       n.updateSelectedChips('디자인');
       repo.results[1].complete(const Ok(_empty));
       await Future<void>.delayed(Duration.zero);
-      expect(repo.executions, isEmpty);
+      expect(repo.executions, ['카카오']);
       repo.results[0].complete(const Ok(_empty));
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.executions, ['카카오']);
+    });
+
+    test('첫 검색이 실패한 뒤 칩으로 다시 불러와 성공하면 한 번 집계', () async {
+      await n.search('카카오', saveRecent: true);
+      repo.results[0].complete(Err(Exception('timeout')));
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.executions, isEmpty);
+      n.updateSelectedChips('전체');
+      repo.results[1].complete(const Ok(_empty));
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.executions, ['카카오']);
+      n.updateSelectedChips('기획');
+      repo.results[2].complete(const Ok(_empty));
       await Future<void>.delayed(Duration.zero);
       expect(repo.executions, ['카카오']);
     });
@@ -384,6 +399,49 @@ void main() {
     final list = await ds.getSearchKeyword();
     expect(list.map((e) => e.searchText), ['D', 'G', 'F', 'E', 'C']);
     expect(list.first.id, before.id);
+  });
+
+  test('받은 항목이 전부 깨졌으면 0건이 아니라 실패', () {
+    expect(
+      () => SearchResultListResponseDto.fromJson({
+        'postings': [
+          {'postingId': '7'},
+        ],
+        'page': 0,
+        'size': 20,
+        'hasNext': false,
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => PopularKeywordListResponseDto.fromJson({
+        'keywords': [
+          {'rank': '1', 'keyword': '카카오'},
+        ],
+      }),
+      throwsFormatException,
+    );
+    // 정상 빈 목록은 그대로 0건.
+    expect(
+      PopularKeywordListResponseDto.fromJson({'keywords': []}).keywords,
+      isEmpty,
+    );
+  });
+
+  test('최근 검색어 저장값이 깨져 있어도 읽기·저장이 계속된다', () async {
+    for (final broken in [
+      '[{"id":1,',
+      '{"a":1}',
+      '[{"id":"x"},{"id":2,"searchText":"토스","searchedAt":1}]',
+    ]) {
+      FlutterSecureStorage.setMockInitialValues({'recent_search': broken});
+      final ds = LocalSearchDataSourceImpl(const FlutterSecureStorage());
+      final before = await ds.getSearchKeyword();
+      expect(before.length, broken.contains('토스') ? 1 : 0, reason: broken);
+      await ds.setSearchKeyword('카카오');
+      final after = await ds.getSearchKeyword();
+      expect(after.first.searchText, '카카오', reason: broken);
+    }
   });
 
   group('화면', () {

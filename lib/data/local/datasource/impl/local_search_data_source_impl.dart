@@ -18,10 +18,22 @@ class LocalSearchDataSourceImpl implements LocalSearchDataSource {
   Future<List<RecentSearchEntity>> _readAll() async {
     final raw = await _storage.read(key: _key);
     if (raw == null) return [];
-    final list = jsonDecode(raw) as List;
-    return list
-        .map((e) => RecentSearchEntity.fromJson(e as Map<String, dynamic>))
-        .toList();
+    // 저장된 값이 깨져 있어도 최근 검색어 기능 전체가 막히지 않게 —
+    // 읽을 수 없으면 빈 기록으로, 깨진 항목만 빼고 읽는다(다음 저장 때 정리됨).
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } on FormatException {
+      return [];
+    }
+    if (decoded is! List) return [];
+    final result = <RecentSearchEntity>[];
+    for (final e in decoded) {
+      try {
+        result.add(RecentSearchEntity.fromJson(e as Map<String, dynamic>));
+      } catch (_) {}
+    }
+    return result;
   }
 
   Future<void> _writeAll(List<RecentSearchEntity> entities) {

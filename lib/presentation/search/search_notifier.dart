@@ -205,13 +205,14 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
     }
     final token = ++_searchToken;
     _executingKeyword = keyword;
+    _uncountedKeywords.add(keyword);
     _autocompleteRequest++; // 검색 직전에 출발한 자동완성 응답은 버린다.
 
     _latestQuery = keyword;
     // 결과 요청을 먼저 시작한다 — 최근 검색어 저장이 늦게 끝나도 마지막에
     // 제출한 검색어의 결과가 보이게.
     state = state.copyWith(storedSearchText: keyword, hasInput: true);
-    getSearchResultList(countExecution: true).whenComplete(() {
+    getSearchResultList().whenComplete(() {
       if (_searchToken == token) _executingKeyword = null;
     });
 
@@ -222,6 +223,11 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
     }
     return true;
   }
+
+  /// 아직 집계하지 않은 검색어 — 첫 검색이 실패한 뒤 칩을 눌러 다시
+  /// 불러와 성공해도 그 검색을 1번 센다.
+  /// 'A → B'처럼 빠르게 바꿔도 각각 센다.
+  final _uncountedKeywords = <String>{};
 
   /// 진행 중인 검색어(중복 요청 방지)와 그 검색의 번호.
   String? _executingKeyword;
@@ -297,10 +303,7 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
     _loadingMore = false;
   }
 
-  Future<void> getSearchResultList({
-    bool hasNextPage = false,
-    bool countExecution = false,
-  }) async {
+  Future<void> getSearchResultList({bool hasNextPage = false}) async {
     final q = state.storedSearchText;
     // 서버는 빈 검색어를 거절한다(400 KEYWORD_REQUIRED).
     if (q == null || q.trim().isEmpty) return;
@@ -336,7 +339,7 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
     );
     // 집계는 서버가 검색을 정상 처리했으면 1회 — 그 사이 칩을 바꾸거나
     // 화면을 닫아 결과를 안 보여주게 돼도 센다(0건 포함, 실패 제외).
-    if (countExecution && result is Ok) {
+    if (!hasNextPage && result is Ok && _uncountedKeywords.remove(q)) {
       repo.postSearchExecution(q);
     }
     if (_disposed || request != _resultRequest) return;
