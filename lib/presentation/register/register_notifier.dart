@@ -69,8 +69,11 @@ class RegisterState {
   List<RegisterProofImageModel> get uploadedProofImages =>
       proofImages.where((e) => e.isUploaded).toList();
 
-  /// 제목 (n/3)의 n — 정상 첨부(업로드 완료)된 이미지만 센다.
   int get uploadedProofImageCount => uploadedProofImages.length;
+
+  /// 제목 (n/3)의 n — Android와 같이 실패가 아닌 이미지(업로드 중 포함)를
+  /// 센다. STEP 5에서 돌아와도 같은 기준.
+  int get validProofImageCount => proofImages.where((e) => e.isValid).length;
 
   /// 목록은 정상·실패를 합쳐 3개까지 — 3개면 정상이 적어도 더 못 넣는다.
   int get remainingProofImageCount => maxProofImageCount - proofImages.length;

@@ -152,7 +152,7 @@ class RegisterPage extends ConsumerWidget {
       ),
       RegisterStep.passProof => RegisterPassProofSection(
         images: state.proofImages,
-        validCount: state.uploadedProofImageCount,
+        validCount: state.validProofImageCount,
         onAddImageClick: notifier.onAddImageClick,
         onRemoveImage: notifier.onRemoveImage,
       ),

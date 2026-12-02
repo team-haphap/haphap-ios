@@ -235,10 +235,10 @@ void main() {
       );
     });
 
-    test('n은 업로드 끝난 정상 이미지만, 하나라도 끝나면 다음 활성', () async {
+    test('n은 실패 제외(업로드 중 포함), 업로드 하나라도 끝나면 다음 활성', () async {
       await toPassProof();
       n.onImagesPicked([_img('a.png'), _img('b.gif'), _img('c.png')]);
-      expect(s().uploadedProofImageCount, 0);
+      expect(s().validProofImageCount, 2); // 실패(gif) 제외, 업로드 중 포함
       expect(s().isButtonEnabled, isFalse); // 업로드 중
       await finishUpload('/tmp/a.png');
       expect(s().uploadedProofImageCount, 1);
@@ -263,6 +263,7 @@ void main() {
           ),
         ),
       );
+      expect(s().validProofImageCount, 0);
       expect(s().proofImages.map((e) => e.error), [
         RegisterProofImageErrorType.loadFailed,
         RegisterProofImageErrorType.sizeExceeded,
