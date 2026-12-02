@@ -7,5 +7,7 @@ abstract class PassCardRepository {
 
   Future<Result<PassCardDetailModel>> getPassCardDetail(int registrationId);
 
+  Future<Result<List<PassCardUnconfirmedModel>>> getUnconfirmedPassCards();
+
   Future<Result<void>> patchPassCardConfirm(int registrationId);
 }

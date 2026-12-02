@@ -35,6 +35,17 @@ class PassCardService {
     );
   }
 
+  Future<BaseResponse<List<PassCardUnconfirmedItemDto>>>
+  getUnconfirmedPassCards() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/v1/pass-cards/unconfirmed',
+    );
+    return BaseResponse.fromJson(
+      response.data!,
+      PassCardUnconfirmedItemDto.listFromJson,
+    );
+  }
+
   /// 본문 없이 204.
   Future<void> patchPassCardConfirm(int registrationId) async {
     await _dio.patch<void>('/api/v1/pass-cards/$registrationId/confirm');

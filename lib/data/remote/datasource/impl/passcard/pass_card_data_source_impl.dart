@@ -20,6 +20,10 @@ class PassCardDataSourceImpl implements PassCardDataSource {
   ) => _service.getPassCardDetail(registrationId);
 
   @override
+  Future<BaseResponse<List<PassCardUnconfirmedItemDto>>>
+  getUnconfirmedPassCards() => _service.getUnconfirmedPassCards();
+
+  @override
   Future<void> patchPassCardConfirm(int registrationId) =>
       _service.patchPassCardConfirm(registrationId);
 }

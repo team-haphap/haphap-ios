@@ -3,12 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/fcm/haphap_notification.dart';
+import '../../core/fcm/notification_destination.dart';
 import '../../core/widgets/haphap_nav_bar.dart';
 import '../../core/widgets/toast/toast_bottom_inset.dart';
 import '../calendar/calendar_page.dart';
 import '../home/home_page.dart';
 import '../jobdetail/job_detail_page.dart';
 import '../joblist/job_list_page.dart';
+import '../passcard/detail/pass_card_detail_page.dart';
+import '../passcertification/complete/pass_certification_complete_page.dart';
+import '../passcertification/detail/pass_certification_detail_page.dart';
 import 'community_coming_soon_page.dart';
 import '../register/register_page.dart';
 import 'navigation_riverpod.dart';
@@ -28,26 +32,24 @@ class _NavigationPageState extends ConsumerState<NavigationPage> {
   @override
   void initState() {
     super.initState();
-    pendingPostingId.addListener(_openPendingPosting);
+    pendingNotification.addListener(_openPendingNotification);
     // 로그인 전에 알림을 눌렀다면 메인 화면이 뜬 지금 이동한다.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingPosting());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _openPendingNotification(),
+    );
   }
 
   @override
   void dispose() {
-    pendingPostingId.removeListener(_openPendingPosting);
+    pendingNotification.removeListener(_openPendingNotification);
     super.dispose();
   }
 
-  /// Android `MainScreen`의 `LaunchedEffect(extractedPostingId, currentTab)`에
-  /// 대응 — 알림으로 들어온 공고 상세를 띄우고 값을 비운다.
-  void _openPendingPosting() {
-    final postingId = pendingPostingId.value;
-    if (postingId == null || !mounted) return;
-    pendingPostingId.value = null;
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => JobDetailPage(postingId: postingId)),
-    );
+  Future<void> _openPendingNotification() async {
+    final destination = pendingNotification.value;
+    if (!mounted || destination == null) return;
+    pendingNotification.value = null;
+    await openNotificationDestination(Navigator.of(context), destination);
   }
 
   @override
@@ -133,6 +135,42 @@ class _NavigationPageState extends ConsumerState<NavigationPage> {
                 ),
               )
             : const SizedBox.shrink(),
+      ),
+    );
+  }
+}
+
+Future<void> openNotificationDestination(
+  NavigatorState navigator,
+  NotificationDestination destination, {
+  bool animate = true,
+}) async {
+  final page = switch (destination) {
+    PostingNotification(:final postingId, :final stageId) => JobDetailPage(
+      postingId: postingId,
+      initialStageId: stageId,
+    ),
+    CardNotification(:final registrationId) => PassCardDetailPage(
+      registrationId: registrationId,
+      isCelebration: true,
+    ),
+    RejectionNotification(:final registrationId) ||
+    CertificationNotification(
+      :final registrationId,
+    ) => PassCertificationDetailPage(registrationId: registrationId),
+  };
+  final submitted = await navigator.push<bool>(
+    animate
+        ? MaterialPageRoute<bool>(builder: (_) => page)
+        : PageRouteBuilder<bool>(
+            pageBuilder: (_, _, _) => page,
+            transitionDuration: Duration.zero,
+          ),
+  );
+  if (navigator.mounted && submitted == true) {
+    await navigator.push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => const PassCertificationCompletePage(),
       ),
     );
   }

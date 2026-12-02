@@ -14,6 +14,7 @@ import '../../../core/widgets/error/haphap_error_view.dart';
 import '../../../core/widgets/image/url_image.dart';
 import '../../../core/widgets/toast/toast_bottom_inset.dart';
 import '../../../core/widgets/topbar/haphap_text_top_bar.dart';
+import '../../passcard/detail/pass_card_detail_page.dart';
 import '../../register/model/register_proof_image_model.dart';
 import '../../register/widgets/register_dashed_box.dart';
 import 'pass_certification_detail_notifier.dart';
@@ -58,6 +59,24 @@ class PassCertificationDetailPage extends ConsumerWidget {
       if (next && previous != true) Navigator.of(context).pop(true);
     });
 
+    ref.listen(provider, (previous, next) {
+      if (next.isLoaded &&
+          !next.isError &&
+          next.certification.status == 'APPROVED' &&
+          previous?.certification.status != 'APPROVED') {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => PassCardDetailPage(
+              registrationId: registrationId,
+              isCelebration: true,
+            ),
+          ),
+        );
+      }
+    });
+    final isRejected =
+        state.isLoaded && !state.isError && certification.status == 'REJECTED';
+
     return PopScope(
       // 제출 중에는 밀어서 뒤로 가기도 막는다.
       canPop: !state.isSubmitting,
@@ -68,7 +87,7 @@ class PassCertificationDetailPage extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               HapHapTextTopBar(
-                text: '합격 인증 재제출',
+                text: isRejected ? '합격 인증 재제출' : '합격 인증',
                 onBackClick: () => Navigator.of(context).maybePop(),
               ),
               Expanded(
@@ -89,7 +108,15 @@ class PassCertificationDetailPage extends ConsumerWidget {
                               submittedDate: certification.submittedDate,
                             ),
                             const SizedBox(height: 24),
-                            _RejectReason(reason: certification.rejectReason),
+                            if (isRejected)
+                              _RejectReason(reason: certification.rejectReason)
+                            else if (certification.status != 'APPROVED')
+                              Text(
+                                '합격 인증을 심사 중이에요.',
+                                style: AppTextStyles.bodySemiBold14.copyWith(
+                                  color: AppColors.gray600,
+                                ),
+                              ),
                             const SizedBox(height: 24),
                             if (state.isResubmitMode)
                               _AddImageSection(
@@ -111,30 +138,31 @@ class PassCertificationDetailPage extends ConsumerWidget {
                         ),
                       ),
               ),
-              if (!state.isResubmitMode) ...[
+              if (isRejected && !state.isResubmitMode) ...[
                 const SizedBox(height: 15),
                 const _Notice(),
               ],
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 10,
-                ),
-                child: ToastBottomInset(
-                  child: HapHapBasicButton(
-                    text: state.isResubmitMode ? '다시 제출하기' : '인증자료 제출하기',
-                    textStyle: AppTextStyles.bodyBold18,
-                    colorType: HapHapButtonTypePrimary(
-                      enabled: state.isResubmitMode
-                          ? state.isResubmitEnabled
-                          : notifier.canStartResubmit,
+              if (notifier.canStartResubmit)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 10,
+                  ),
+                  child: ToastBottomInset(
+                    child: HapHapBasicButton(
+                      text: state.isResubmitMode ? '다시 제출하기' : '인증자료 제출하기',
+                      textStyle: AppTextStyles.bodyBold18,
+                      colorType: HapHapButtonTypePrimary(
+                        enabled: state.isResubmitMode
+                            ? state.isResubmitEnabled
+                            : notifier.canStartResubmit,
+                      ),
+                      onClick: state.isResubmitMode
+                          ? notifier.onResubmitClick
+                          : notifier.onSubmitClick,
                     ),
-                    onClick: state.isResubmitMode
-                        ? notifier.onResubmitClick
-                        : notifier.onSubmitClick,
                   ),
                 ),
-              ),
             ],
           ),
         ),

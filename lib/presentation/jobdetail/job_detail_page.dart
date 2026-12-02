@@ -28,17 +28,38 @@ import 'widgets/job_step_report_item.dart';
 const _maxVisibleReports = 15;
 
 /// Android `JobDetailScreen.kt`에 대응.
-class JobDetailPage extends ConsumerWidget {
-  const JobDetailPage({super.key, required this.postingId});
+class JobDetailPage extends ConsumerStatefulWidget {
+  const JobDetailPage({
+    super.key,
+    required this.postingId,
+    this.initialStageId,
+  });
 
   final int postingId;
+  final int? initialStageId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(jobDetailProvider(postingId));
-    final notifier = ref.read(jobDetailProvider(postingId).notifier);
+  ConsumerState<JobDetailPage> createState() => _JobDetailPageState();
+}
 
-    ref.listen(jobDetailProvider(postingId), (previous, next) {
+class _JobDetailPageState extends ConsumerState<JobDetailPage> {
+  @override
+  void initState() {
+    super.initState();
+    final stageId = widget.initialStageId;
+    if (stageId != null) {
+      final notifier = ref.read(jobDetailProvider(widget.postingId).notifier);
+      notifier.setNotificationStage(stageId);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = jobDetailProvider(widget.postingId);
+    final state = ref.watch(provider);
+    final notifier = ref.read(provider.notifier);
+
+    ref.listen(provider, (previous, next) {
       final effect = next.sideEffect;
       if (effect != null && effect != previous?.sideEffect) {
         notifier.consumeSideEffect();
@@ -109,84 +130,92 @@ class JobDetailPage extends ConsumerWidget {
       ),
       body: Stack(
         children: [
-          ListView(
-            children: [
-              const SizedBox(height: 12),
-              JobDetailTitleSection(
-                companyName: state.titleInfo.companyName,
-                jobTitle: state.titleInfo.postingTitle,
-                keywords: state.titleInfo.keywords,
-                statusText: state.titleInfo.currentState,
-              ),
-              const SizedBox(height: 12),
-              AspectRatio(
-                aspectRatio: 360 / 190,
-                child: UrlImage(url: state.bannerImageUrl, fit: BoxFit.cover),
-              ),
-              const SizedBox(height: 24),
-              const _SectionTitle('전형 단계'),
-              const SizedBox(height: 9),
-              JobStageStepRow(steps: state.stages),
-              const SizedBox(height: 24),
-              const _SectionTitle('전형별 등록 결과'),
-              const SizedBox(height: 12),
-              JobResultTabRow(
-                stages: state.resultTabs,
-                selectedStage: state.selectedTab,
-                onStageClick: notifier.updateSelectedTab,
-              ),
-              const SizedBox(height: 13),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: JobResultCard(
-                        type: JobResultCardType.pass,
-                        count: resultReady ? state.result.passCount : null,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: JobResultCard(
-                        type: JobResultCardType.fail,
-                        count: resultReady ? state.result.failCount : null,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: JobResultCard(
-                        type: JobResultCardType.pending,
-                        count: resultReady ? state.result.pendingCount : null,
-                      ),
-                    ),
-                  ],
+          RefreshIndicator(
+            onRefresh: notifier.onRefreshClick,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                const SizedBox(height: 12),
+                JobDetailTitleSection(
+                  companyName: state.titleInfo.companyName,
+                  jobTitle: state.titleInfo.postingTitle,
+                  keywords: state.titleInfo.keywords,
+                  statusText: state.titleInfo.currentState,
                 ),
-              ),
-              const SizedBox(height: 36),
-              JobParticipantSection(
-                registeredCount: state.participant.registeredCount,
-                profileImages: state.participant.profileImages,
-                additionalCount: state.participant.additionalParticipantCount,
-              ),
-              const SizedBox(height: 24),
-              const Divider(height: 2, thickness: 2, color: AppColors.gray100),
-              const SizedBox(height: 24),
-              const _SectionTitle('실시간 전형 제보'),
-              const SizedBox(height: 12),
-              if (reports.isEmpty)
-                const JobDetailReportEmpty()
-              else
-                for (final report in reports)
-                  JobStepReportItem(
-                    time: report.time,
-                    nickName: report.nickName,
-                    result: report.result,
-                    stage: report.stage,
+                const SizedBox(height: 12),
+                AspectRatio(
+                  aspectRatio: 360 / 190,
+                  child: UrlImage(url: state.bannerImageUrl, fit: BoxFit.cover),
+                ),
+                const SizedBox(height: 24),
+                const _SectionTitle('전형 단계'),
+                const SizedBox(height: 9),
+                JobStageStepRow(steps: state.stages),
+                const SizedBox(height: 24),
+                const _SectionTitle('전형별 등록 결과'),
+                const SizedBox(height: 12),
+                JobResultTabRow(
+                  stages: state.resultTabs,
+                  selectedStage: state.selectedTab,
+                  onStageClick: notifier.updateSelectedTab,
+                ),
+                const SizedBox(height: 13),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: JobResultCard(
+                          type: JobResultCardType.pass,
+                          count: resultReady ? state.result.passCount : null,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: JobResultCard(
+                          type: JobResultCardType.fail,
+                          count: resultReady ? state.result.failCount : null,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: JobResultCard(
+                          type: JobResultCardType.pending,
+                          count: resultReady ? state.result.pendingCount : null,
+                        ),
+                      ),
+                    ],
                   ),
-              // 맨 아래 제보 칩이 새로고침 버튼에 가리지 않게.
-              const SizedBox(height: 12 + 64),
-            ],
+                ),
+                const SizedBox(height: 36),
+                JobParticipantSection(
+                  registeredCount: state.participant.registeredCount,
+                  profileImages: state.participant.profileImages,
+                  additionalCount: state.participant.additionalParticipantCount,
+                ),
+                const SizedBox(height: 24),
+                const Divider(
+                  height: 2,
+                  thickness: 2,
+                  color: AppColors.gray100,
+                ),
+                const SizedBox(height: 24),
+                const _SectionTitle('실시간 전형 제보'),
+                const SizedBox(height: 12),
+                if (reports.isEmpty)
+                  const JobDetailReportEmpty()
+                else
+                  for (final report in reports)
+                    JobStepReportItem(
+                      time: report.time,
+                      nickName: report.nickName,
+                      result: report.result,
+                      stage: report.stage,
+                    ),
+                // 맨 아래 제보 칩이 새로고침 버튼에 가리지 않게.
+                const SizedBox(height: 12 + 64),
+              ],
+            ),
           ),
           Positioned(
             bottom: 10,

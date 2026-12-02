@@ -4,8 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/extensions/navigator_ext.dart';
+import '../../core/fcm/haphap_notification.dart';
 import '../login/login_page.dart';
 import '../navigation/navigation_page.dart';
+import '../passcard/detail/pass_card_detail_page.dart';
+import '../passcard/storage/pass_card_storage_page.dart';
 import 'splash_riverpod.dart';
 
 /// 스플래시 화면 (Android `SplashScreen.kt`에 대응)
@@ -16,10 +19,37 @@ class SplashPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen(splashProvider, (previous, next) {
       if (next.isLoggedIn == null) return;
-      final target = next.isLoggedIn!
-          ? const NavigationPage()
-          : const LoginPage();
-      Navigator.of(context).pushAndClearBackStack(target);
+      final navigator = Navigator.of(context);
+      if (!next.isLoggedIn!) {
+        navigator.pushAndClearBackStack(const LoginPage());
+        return;
+      }
+
+      final notification = pendingNotification.value;
+      pendingNotification.value = null;
+      navigator.pushAndClearBackStack(const NavigationPage());
+      if (notification != null) {
+        openNotificationDestination(navigator, notification, animate: false);
+        return;
+      }
+
+      final registrationId = next.registrationId;
+      final Widget? destination = registrationId != null
+          ? PassCardDetailPage(
+              registrationId: registrationId,
+              isCelebration: true,
+            )
+          : next.openPassCardStorage
+          ? const PassCardStoragePage()
+          : null;
+      if (destination != null) {
+        navigator.push(
+          PageRouteBuilder<void>(
+            transitionDuration: Duration.zero,
+            pageBuilder: (_, _, _) => destination,
+          ),
+        );
+      }
     });
 
     return Scaffold(

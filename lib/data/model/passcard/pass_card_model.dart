@@ -50,3 +50,15 @@ class PassCardStageModel {
   final int registrationId;
   final String stageName;
 }
+
+class PassCardUnconfirmedModel {
+  const PassCardUnconfirmedModel({
+    required this.registrationId,
+    required this.approvedAt,
+    required this.confirmed,
+  });
+
+  final int registrationId;
+  final DateTime approvedAt;
+  final bool confirmed;
+}

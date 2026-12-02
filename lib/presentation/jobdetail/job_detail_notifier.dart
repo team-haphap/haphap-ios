@@ -109,6 +109,16 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
   /// 사용자가 전형 칩을 직접 골랐는지 — 새로고침해도 고른 전형을 유지한다.
   int? _userSelectedStageId;
 
+  void setNotificationStage(int stageId) {
+    _userSelectedStageId = stageId;
+    final index = state.resultTabs.indexWhere((tab) => tab.stageId == stageId);
+    if (index >= 0) {
+      Future.microtask(() {
+        if (!_disposed) updateSelectedTab(index);
+      });
+    }
+  }
+
   /// 새로고침 진행 중 — 연타해도 한 번만 부른다.
   Future<void>? _loading;
 
@@ -171,8 +181,10 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
 
     switch (tabsResult) {
       case Ok(:final value):
-        final wanted = _userSelectedStageId ?? defaultStageId;
-        var index = value.indexWhere((t) => t.stageId == wanted);
+        var index = value.indexWhere((t) => t.stageId == _userSelectedStageId);
+        if (index < 0) {
+          index = value.indexWhere((t) => t.stageId == defaultStageId);
+        }
         if (index < 0) index = 0;
         state = state.copyWith(resultTabs: value, selectedTab: index);
         if (value.isEmpty) {

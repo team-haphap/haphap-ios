@@ -61,6 +61,7 @@ class HapHapBasicButton extends StatelessWidget {
     required this.textStyle,
     required this.colorType,
     required this.onClick,
+    this.backgroundColor,
     this.disabledBackgroundColor,
     this.disabledTextColor,
   });
@@ -69,6 +70,7 @@ class HapHapBasicButton extends StatelessWidget {
   final TextStyle textStyle;
   final HapHapButtonType colorType;
   final VoidCallback onClick;
+  final Color? backgroundColor;
   final Color? disabledBackgroundColor;
   final Color? disabledTextColor;
 
@@ -83,7 +85,7 @@ class HapHapBasicButton extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: isEnabled
-              ? style.backgroundColor
+              ? backgroundColor ?? style.backgroundColor
               : disabledBackgroundColor ?? style.disabledBackgroundColor,
           borderRadius: BorderRadius.circular(8),
         ),

@@ -29,8 +29,7 @@ class PassCardDetailState {
   bool get isSaveEnabled =>
       card != null && isBackgroundLoaded && isLogoLoaded && !isCardLoading;
 
-  /// 전형이 2개 이상일 때만 칩을 보여준다.
-  bool get showsStageChips => (card?.stages.length ?? 0) >= 2;
+  bool get showsStageChips => card?.stages.isNotEmpty ?? false;
 
   PassCardDetailState copyWith({
     PassCardDetailModel? card,
@@ -129,14 +128,24 @@ class PassCardDetailNotifier
     _fetch(registrationId);
   }
 
-  void onBackgroundLoaded() {
-    if (state.isBackgroundLoaded) return;
+  void onBackgroundLoaded(int cardId) {
+    if (_disposed ||
+        state.card?.id != cardId ||
+        state.isCardLoading ||
+        state.isBackgroundLoaded) {
+      return;
+    }
     state = state.copyWith(isBackgroundLoaded: true);
     _confirm();
   }
 
-  void onLogoLoaded() {
-    if (state.isLogoLoaded) return;
+  void onLogoLoaded(int cardId) {
+    if (_disposed ||
+        state.card?.id != cardId ||
+        state.isCardLoading ||
+        state.isLogoLoaded) {
+      return;
+    }
     state = state.copyWith(isLogoLoaded: true);
     _confirm();
   }
