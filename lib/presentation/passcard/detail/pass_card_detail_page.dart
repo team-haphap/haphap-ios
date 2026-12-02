@@ -20,6 +20,7 @@ import '../../mypage/mypage_navigation.dart';
 import '../widgets/pass_card_image.dart';
 import '../widgets/pass_card_save_button.dart';
 import 'pass_card_detail_notifier.dart';
+import '../../../core/widgets/skeleton/haphap_content_skeletons.dart';
 
 /// 합격카드 (Android `PassCardDetailScreen.kt`에 대응).
 /// 같은 공고에 합격카드가 여러 전형이면 전형 칩으로 바꿔 본다.
@@ -128,6 +129,12 @@ class _PassCardDetailPageState extends ConsumerState<PassCardDetailPage> {
                                   ),
                           ),
                           if (!widget.isCelebration &&
+                              state.isInitialLoading) ...[
+                            const SizedBox(height: 20),
+                            const HapHapSkeletonChips(
+                              widths: [41, 53, 77, 102, 68],
+                            ),
+                          ] else if (!widget.isCelebration &&
                               state.showsStageChips &&
                               card != null) ...[
                             const SizedBox(height: 20),
@@ -159,7 +166,8 @@ class _PassCardDetailPageState extends ConsumerState<PassCardDetailPage> {
                           SizedBox(
                             height: widget.isCelebration
                                 ? 12
-                                : state.showsStageChips
+                                : state.isInitialLoading ||
+                                      state.showsStageChips
                                 ? 22
                                 : 78,
                           ),
@@ -175,7 +183,9 @@ class _PassCardDetailPageState extends ConsumerState<PassCardDetailPage> {
                                     aspectRatio: widget.isCelebration
                                         ? 296 / 524
                                         : 320 / 440,
-                                    child: const HapHapSkeletonBox(radius: 18),
+                                    child: HapHapSkeletonBox(
+                                      radius: widget.isCelebration ? 18 : 8,
+                                    ),
                                   )
                                 : RepaintBoundary(
                                     key: _cardKey,
@@ -203,13 +213,13 @@ class _PassCardDetailPageState extends ConsumerState<PassCardDetailPage> {
                 padding: EdgeInsets.fromLTRB(20, 14, 20, 9),
                 child: Row(
                   children: [
-                    Expanded(child: HapHapSkeletonBox(height: 50, radius: 8)),
+                    Expanded(child: HapHapSkeletonBox(height: 49, radius: 8)),
                     SizedBox(width: 12),
-                    Expanded(child: HapHapSkeletonBox(height: 50, radius: 8)),
+                    Expanded(child: HapHapSkeletonBox(height: 49, radius: 8)),
                   ],
                 ),
               )
-            else
+            else if (!state.isError)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 9),
                 child: ToastBottomInset(
@@ -250,9 +260,11 @@ class _TitleSkeleton extends StatelessWidget {
     return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        HapHapSkeletonBox(width: 240, height: 24),
-        SizedBox(height: 8),
-        HapHapSkeletonBox(width: 160, height: 14),
+        SizedBox(height: 6),
+        HapHapSkeletonBox(width: 296, height: 19),
+        SizedBox(height: 12),
+        HapHapSkeletonBox(width: 203, height: 11),
+        SizedBox(height: 3),
       ],
     );
   }

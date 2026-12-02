@@ -140,7 +140,13 @@ class MyApplicationNotifier extends AutoDisposeNotifier<MyApplicationState> {
   /// 공고 상세 등에서 돌아왔을 때 지금 조건으로 다시 불러온다.
   Future<void> refresh() => _getMyApplicationList(state.queryFilter);
 
-  Future<void> _getMyApplicationList(MyApplicationFilter filter) async {
+  Future<void> pullToRefresh() =>
+      _getMyApplicationList(state.queryFilter, keepCurrent: true);
+
+  Future<void> _getMyApplicationList(
+    MyApplicationFilter filter, {
+    bool keepCurrent = false,
+  }) async {
     final request = ++_request;
     final result = await ref
         .read(myPageRepositoryProvider)
@@ -159,6 +165,7 @@ class MyApplicationNotifier extends AutoDisposeNotifier<MyApplicationState> {
           loadedFilter: filter,
         );
       case Err():
+        if (keepCurrent && state.isListReady && !state.isError) return;
         _loadedFilter = null;
         state = state.copyWith(
           isLoaded: true,

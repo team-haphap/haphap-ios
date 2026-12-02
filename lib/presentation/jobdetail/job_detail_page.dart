@@ -7,6 +7,7 @@ import '../../core/constants/app_text_styles.dart';
 import '../../core/extensions/no_ripple_clickable.dart';
 import '../../core/type/button_type.dart';
 import '../../core/widgets/button/haphap_basic_button.dart';
+import '../../core/widgets/refresh/haphap_pull_refresh.dart';
 import '../../core/widgets/button/haphap_refresh_button.dart';
 import '../../core/widgets/error/haphap_error_view.dart';
 import '../../core/widgets/image/url_image.dart';
@@ -77,7 +78,7 @@ class _JobDetailPageState extends ConsumerState<JobDetailPage> {
     // 공고를 처음부터 불러오지 못했으면(삭제된 공고·인터넷 끊김·서버 오류)
     // 빈 상세 대신 에러 처리 뷰. 이미 보이던 상세의 새로고침 실패는 그대로 둔다.
     if (!state.hasLoadedDetail && state.uiState is JobDetailUiStateFailure) {
-      return const _JobDetailErrorPage();
+      return _JobDetailErrorPage(onRefresh: notifier.onRefreshClick);
     }
 
     final reports = state.reports.take(_maxVisibleReports).toList();
@@ -130,10 +131,9 @@ class _JobDetailPageState extends ConsumerState<JobDetailPage> {
       ),
       body: Stack(
         children: [
-          RefreshIndicator(
+          HapHapPullRefresh(
             onRefresh: notifier.onRefreshClick,
             child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 const SizedBox(height: 12),
                 JobDetailTitleSection(
@@ -247,7 +247,9 @@ class _SectionTitle extends StatelessWidget {
 
 /// 디자인 '에러처리뷰' — 뒤로가기만 있는 헤더 + 에러 안내.
 class _JobDetailErrorPage extends StatelessWidget {
-  const _JobDetailErrorPage();
+  const _JobDetailErrorPage({required this.onRefresh});
+
+  final Future<void> Function() onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -277,7 +279,13 @@ class _JobDetailErrorPage extends StatelessWidget {
                 ),
               ),
             ),
-            const Expanded(child: HapHapErrorView()),
+            Expanded(
+              child: HapHapPullRefresh(
+                onRefresh: onRefresh,
+                hasScrollable: false,
+                child: const HapHapErrorView(),
+              ),
+            ),
           ],
         ),
       ),

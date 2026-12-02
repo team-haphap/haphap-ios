@@ -4,17 +4,20 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/extensions/no_ripple_clickable.dart';
 import 'home_point_chip.dart';
+import '../../../core/widgets/skeleton/haphap_skeleton_box.dart';
 
 /// 홈 상단바 — 로고 / 포인트 / 프로필 (Android `HomeTopBar.kt`에 대응).
 class HomeTopBar extends StatelessWidget {
   const HomeTopBar({
     super.key,
     required this.point,
+    this.isLoading = false,
     required this.onPointClick,
     required this.onProfileClick,
   });
 
   final int point;
+  final bool isLoading;
   final VoidCallback onPointClick;
   final VoidCallback onProfileClick;
 
@@ -28,7 +31,10 @@ class HomeTopBar extends StatelessWidget {
         children: [
           SvgPicture.asset('assets/icons/home/logo_wordmark.svg', height: 20),
           const Spacer(),
-          HomePointChip(point: point, onPointClick: onPointClick),
+          if (isLoading)
+            const HapHapSkeletonBox(width: 65, height: 24, radius: 100)
+          else
+            HomePointChip(point: point, onPointClick: onPointClick),
           const SizedBox(width: 6),
           NoRippleClickable(
             onTap: onProfileClick,

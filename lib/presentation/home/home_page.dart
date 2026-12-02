@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/haphap_nav_bar.dart';
+import '../../core/widgets/refresh/haphap_pull_refresh.dart';
 import '../../core/widgets/searchbar/haphap_search_bar.dart';
 import '../jobdetail/job_detail_page.dart';
 import '../mypage/mypage_page.dart';
@@ -16,6 +17,8 @@ import 'widgets/home_job_filter_bottom_sheet.dart';
 import 'widgets/home_popular_job_section.dart';
 import 'widgets/home_recent_job_section.dart';
 import 'widgets/home_top_bar.dart';
+import 'widgets/home_skeleton.dart';
+import '../../core/widgets/skeleton/haphap_skeleton_box.dart';
 
 /// 홈 (Android `HomeScreen.kt`에 대응).
 class HomePage extends ConsumerStatefulWidget {
@@ -88,6 +91,10 @@ class _HomePageState extends ConsumerState<HomePage> {
     final state = ref.watch(homeProvider);
     final notifier = ref.read(homeProvider.notifier);
 
+    final showSkeleton =
+        state.initialBannerLoading ||
+        state.initialUserSectionsLoading ||
+        state.initialPopularLoading;
     ref.listen(navigationProvider, (previous, next) {
       if (previous != AppNavTab.home && next == AppNavTab.home) {
         _refreshUserSections();
@@ -99,73 +106,81 @@ class _HomePageState extends ConsumerState<HomePage> {
       body: Column(
         children: [
           HomeTopBar(
+            isLoading: showSkeleton,
             point: 100, // TODO: 추후 마이페이지 개발 후 연결
             onPointClick: () {},
             onProfileClick: () => _push(const MyPagePage()),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            child: HapHapSearchBar(
-              placeholder: '공고명을 검색해보세요!',
-              onSearchBarClick: () => _push(const SearchPage()),
-            ),
+            child: showSkeleton
+                ? const HapHapSkeletonBox(height: 42, radius: 8)
+                : HapHapSearchBar(
+                    placeholder: '공고명을 검색해보세요!',
+                    onSearchBarClick: () => _push(const SearchPage()),
+                  ),
           ),
           Expanded(
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                const SizedBox(height: 8),
-                HomeBannerSection(
-                  bannerList: state.bannerList,
-                  onBannerClick: _openUrl,
-                ),
-                if (state.myApplicationCardList.isNotEmpty) ...[
-                  // 디자인: 배너 영역 아래 16(8+8) 뒤에 내 지원 영역.
-                  const SizedBox(height: 16),
-                  HomeMyApplicationSection(
-                    myApplicationCardList: state.myApplicationCardList,
-                    onListCardClick: _navigateToJobDetail,
-                    onMoreClick: () {}, // TODO: 추후 마이페이지 개발 후 연결
-                  ),
-                ],
-                if (state.recentJobCardList.isNotEmpty) ...[
-                  HomeRecentJobSection(
-                    recentJobCardList: state.recentJobCardList,
-                    onRecentCardClick: _navigateToJobDetail,
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                HomePopularJobSection(
-                  isLoading: state.popularLoading,
-                  hasError: state.popularError,
-                  popularJobCardList: state.popularJobCardList,
-                  selectedCategories: state.selectedCategories,
-                  onFilterClick: notifier.updateSelectedChips,
-                  onFilterIconClick: () async {
-                    final picked = await showHomeJobFilterBottomSheet(
-                      context,
-                      initial: state.selectedCategories,
-                    );
-                    if (picked != null) {
-                      notifier.applySelectedCategories(picked);
-                    }
-                  },
-                  onPopularCardClick: _navigateToJobDetail,
-                ),
-                // TODO: 추후 핸드오프 예정, 커뮤니티 화면으로 연결
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
-                  ),
-                  child: Image.asset(
-                    'assets/images/home/img_home_banner.png',
-                    width: double.infinity,
-                    fit: BoxFit.fitWidth,
-                  ),
-                ),
-                const SizedBox(height: 64),
-              ],
+            child: HapHapPullRefresh(
+              onRefresh: notifier.refresh,
+              child: showSkeleton
+                  ? const HomeSkeleton()
+                  : ListView(
+                      padding: EdgeInsets.zero,
+                      children: [
+                        const SizedBox(height: 8),
+                        HomeBannerSection(
+                          bannerList: state.bannerList,
+                          onBannerClick: _openUrl,
+                        ),
+                        if (state.myApplicationCardList.isNotEmpty) ...[
+                          // 디자인: 배너 영역 아래 16(8+8) 뒤에 내 지원 영역.
+                          const SizedBox(height: 16),
+                          HomeMyApplicationSection(
+                            myApplicationCardList: state.myApplicationCardList,
+                            onListCardClick: _navigateToJobDetail,
+                            onMoreClick: () {}, // TODO: 추후 마이페이지 개발 후 연결
+                          ),
+                        ],
+                        if (state.recentJobCardList.isNotEmpty) ...[
+                          HomeRecentJobSection(
+                            recentJobCardList: state.recentJobCardList,
+                            onRecentCardClick: _navigateToJobDetail,
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        HomePopularJobSection(
+                          isLoading: state.popularLoading,
+                          hasError: state.popularError,
+                          popularJobCardList: state.popularJobCardList,
+                          selectedCategories: state.selectedCategories,
+                          onFilterClick: notifier.updateSelectedChips,
+                          onFilterIconClick: () async {
+                            final picked = await showHomeJobFilterBottomSheet(
+                              context,
+                              initial: state.selectedCategories,
+                            );
+                            if (picked != null) {
+                              notifier.applySelectedCategories(picked);
+                            }
+                          },
+                          onPopularCardClick: _navigateToJobDetail,
+                        ),
+                        // TODO: 추후 핸드오프 예정, 커뮤니티 화면으로 연결
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 12,
+                          ),
+                          child: Image.asset(
+                            'assets/images/home/img_home_banner.png',
+                            width: double.infinity,
+                            fit: BoxFit.fitWidth,
+                          ),
+                        ),
+                        const SizedBox(height: 64),
+                      ],
+                    ),
             ),
           ),
         ],

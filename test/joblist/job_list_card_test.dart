@@ -6,8 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:haphap_ios/core/util/result.dart';
 import 'package:haphap_ios/core/widgets/card/haphap_list_card.dart';
+import 'package:haphap_ios/core/widgets/skeleton/haphap_content_skeletons.dart';
 import 'package:haphap_ios/data/mapper/joblist/job_list_mapper.dart';
 import 'package:haphap_ios/data/model/joblist/job_list_item_model.dart';
 import 'package:haphap_ios/data/remote/dto/joblist/job_list_response_dto.dart';
@@ -80,6 +82,61 @@ void main() {
     expect((list[0].stage, list[0].dDay), ('1차 면접', '확인 중'));
     expect((list[1].stage, list[1].dDay), ('서류 접수', 'D-1'));
     expect((list[2].stage, list[2].dDay), ('', '마감'));
+  });
+
+  testWidgets('첫 공고 조회 중 스켈레톤을 유지하고 응답에 맞는 화면을 표시한다', (t) async {
+    final repo = _ControlledRepo();
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [jobListRepositoryProvider.overrideWithValue(repo)],
+        child: const MaterialApp(home: JobListPage()),
+      ),
+    );
+    await t.pump(const Duration(seconds: 2));
+    expect(find.byType(HapHapPostingCardSkeleton), findsNWidgets(6));
+    expect(find.byType(HapHapListCard), findsNothing);
+
+    repo.responses.single.complete(const Ok([]));
+    await t.pumpAndSettle();
+    expect(find.byType(HapHapPostingCardSkeleton), findsNothing);
+    expect(find.text('해당 카테고리에 등록된 공고가 없습니다'), findsOneWidget);
+  });
+
+  testWidgets('공고 리스트 필터는 홈 직군 시트에서 고른 조건으로 한 번 조회한다', (t) async {
+    final repo = _ControlledRepo();
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [jobListRepositoryProvider.overrideWithValue(repo)],
+        child: const MaterialApp(home: JobListPage()),
+      ),
+    );
+    await t.pump();
+    repo.responses.single.complete(Ok([_item(1)]));
+    await t.pumpAndSettle();
+
+    await t.tap(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is SvgPicture &&
+            widget.bytesLoader is SvgAssetLoader &&
+            (widget.bytesLoader as SvgAssetLoader).assetName ==
+                'assets/icons/common/icn_filter.svg',
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('직군 선택'), findsOneWidget);
+    await t.tap(find.text('기획').last);
+    await t.tap(find.text('디자인').last);
+    await t.tap(find.text('적용하기'));
+    await t.pumpAndSettle();
+
+    expect(repo.categories, [
+      null,
+      ['기획', '디자인'],
+    ]);
+    repo.responses.last.complete(Ok([_item(2)]));
+    await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 3));
   });
 
   Future<void> pumpCard(

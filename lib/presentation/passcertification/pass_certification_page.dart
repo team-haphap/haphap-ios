@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/widgets/error/haphap_error_view.dart';
+import '../../core/widgets/refresh/haphap_pull_refresh.dart';
 import '../../core/widgets/topbar/haphap_text_top_bar.dart';
 import '../mypage/mypage_navigation.dart';
 import '../mypage/widgets/mypage_list_item.dart';
@@ -71,30 +72,36 @@ class _PassCertificationPageState extends ConsumerState<PassCertificationPage>
               ),
             ),
             Expanded(
-              child: state.isError
-                  ? const HapHapErrorView(topPadding: 100)
-                  : ListView.separated(
-                      padding: EdgeInsets.fromLTRB(
-                        20,
-                        12,
-                        20,
-                        12 + MediaQuery.paddingOf(context).bottom,
+              child: HapHapPullRefresh(
+                onRefresh: ref
+                    .read(passCertificationProvider.notifier)
+                    .getRejectedCertifications,
+                hasScrollable: !state.isError,
+                child: state.isError
+                    ? const HapHapErrorView(topPadding: 100)
+                    : ListView.separated(
+                        padding: EdgeInsets.fromLTRB(
+                          20,
+                          12,
+                          20,
+                          12 + MediaQuery.paddingOf(context).bottom,
+                        ),
+                        itemCount: state.certifications.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 6),
+                        itemBuilder: (context, index) {
+                          final item = state.certifications[index];
+                          return MyPageListItem(
+                            key: ValueKey(item.id),
+                            imageUrl: item.imageUrl,
+                            companyName: item.companyName,
+                            chipText: item.stageName,
+                            title: item.title,
+                            trailing: const MyPageListArrow(),
+                            onItemClick: () => _openDetail(item.id),
+                          );
+                        },
                       ),
-                      itemCount: state.certifications.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 6),
-                      itemBuilder: (context, index) {
-                        final item = state.certifications[index];
-                        return MyPageListItem(
-                          key: ValueKey(item.id),
-                          imageUrl: item.imageUrl,
-                          companyName: item.companyName,
-                          chipText: item.stageName,
-                          title: item.title,
-                          trailing: const MyPageListArrow(),
-                          onItemClick: () => _openDetail(item.id),
-                        );
-                      },
-                    ),
+              ),
             ),
           ],
         ),

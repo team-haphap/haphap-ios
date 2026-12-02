@@ -374,7 +374,7 @@ void main() {
       expect(s().step, RegisterStep.complete);
     });
 
-    test('등록 중 중복 탭·뒤로 가기 막기, 실패하면 확인 화면에 그대로', () async {
+    test('등록 중 중복 요청과 뒤로 가기를 막고 오류를 닫으면 STEP 5 입력을 유지한다', () async {
       await toConfirm();
       n.onTermAgreeToggled(true);
       repo.registerGate = Completer();
@@ -386,7 +386,11 @@ void main() {
       repo.registerGate!.complete(Err(Exception('409')));
       await Future<void>.delayed(Duration.zero);
       expect(s().step, RegisterStep.confirm);
-      expect(s().registerUiState, isA<RegisterUiStateFailure>());
+      expect(s().registerUiState, isA<RegisterUiStateSubmissionFailure>());
+      expect(n.onBackClick(), isTrue);
+      expect(s().step, RegisterStep.confirm);
+      expect(s().registerUiState, isA<RegisterUiStateIdle>());
+      expect(s().confirmedProofImages.map((image) => image.imageId), [11, 12]);
       expect(s().registerInfo.anonymous, isTrue);
       expect(s().isButtonEnabled, isTrue);
     });

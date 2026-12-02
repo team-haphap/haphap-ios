@@ -12,19 +12,21 @@ class MyPageProfileSkeleton extends StatelessWidget {
     return const Padding(
       padding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           HapHapSkeletonBox(width: 50, height: 50, shape: BoxShape.circle),
           SizedBox(width: 12),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              HapHapSkeletonBox(width: 140, height: 20),
-              SizedBox(height: 8),
-              HapHapSkeletonBox(width: 90, height: 12),
+              SizedBox(height: 6),
+              HapHapSkeletonBox(width: 140, height: 19),
+              SizedBox(height: 12),
+              HapHapSkeletonBox(width: 100, height: 10),
             ],
           ),
           Spacer(),
-          HapHapSkeletonBox(width: 60, height: 22, radius: 100),
+          HapHapSkeletonBox(width: 65, height: 24, radius: 100),
         ],
       ),
     );

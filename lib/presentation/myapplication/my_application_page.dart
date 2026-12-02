@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/widgets/chip/haphap_filter_chip.dart';
+import '../../core/widgets/refresh/haphap_pull_refresh.dart';
 import '../../core/widgets/empty/register_empty.dart';
 import '../../core/widgets/error/haphap_error_view.dart';
 import '../../core/widgets/haphap_nav_bar.dart';
@@ -56,25 +57,45 @@ class _MyApplicationPageState extends ConsumerState<MyApplicationPage>
               ),
             ),
             const SizedBox(height: 18),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-              child: Row(
-                children: [
-                  for (final filter in MyApplicationFilterType.values) ...[
-                    if (filter != MyApplicationFilterType.values.first)
-                      const SizedBox(width: 8),
-                    HapHapFilterChip(
-                      content: FilterChipTextContent(state.filterLabel(filter)),
-                      isFilterSelected: state.selectedFilters.contains(filter),
-                      onFilterClick: () => notifier.onFilterClick(filter),
+            Expanded(
+              child: HapHapPullRefresh(
+                onRefresh: notifier.pullToRefresh,
+                hasScrollable:
+                    !state.isError && state.isListReady && !state.isEmpty,
+                child: Column(
+                  children: [
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        children: [
+                          for (final filter
+                              in MyApplicationFilterType.values) ...[
+                            if (filter != MyApplicationFilterType.values.first)
+                              const SizedBox(width: 8),
+                            HapHapFilterChip(
+                              content: FilterChipTextContent(
+                                state.filterLabel(filter),
+                              ),
+                              isFilterSelected: state.selectedFilters.contains(
+                                filter,
+                              ),
+                              onFilterClick: () =>
+                                  notifier.onFilterClick(filter),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
+                    const SizedBox(height: 12),
+                    Expanded(child: _buildBody(state)),
                   ],
-                ],
+                ),
               ),
             ),
-            const SizedBox(height: 12),
-            Expanded(child: _buildBody(state)),
           ],
         ),
       ),

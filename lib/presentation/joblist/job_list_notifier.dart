@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/state/ui_state.dart';
 import '../../core/util/result.dart';
+import '../../core/widgets/toast/haphap_toast_trigger.dart';
+import '../../core/widgets/toast/haphap_toast_visuals.dart';
 import '../../data/model/joblist/job_list_item_model.dart';
 import '../../domain/entity/home/job_category.dart';
 import 'job_list_riverpod.dart';
@@ -12,22 +14,26 @@ class JobListState {
   const JobListState({
     this.selectedCategories = const {},
     this.jobList = const [],
+    this.isInitialLoading = true,
     this.jobListUiState = const UiStateIdle(),
   });
 
   /// 비어있으면 "전체" 선택을 의미한다.
   final Set<JobCategory> selectedCategories;
   final List<JobListItemModel> jobList;
+  final bool isInitialLoading;
   final UiState<List<JobListItemModel>> jobListUiState;
 
   JobListState copyWith({
     Set<JobCategory>? selectedCategories,
     List<JobListItemModel>? jobList,
+    bool? isInitialLoading,
     UiState<List<JobListItemModel>>? jobListUiState,
   }) {
     return JobListState(
       selectedCategories: selectedCategories ?? this.selectedCategories,
       jobList: jobList ?? this.jobList,
+      isInitialLoading: isInitialLoading ?? this.isInitialLoading,
       jobListUiState: jobListUiState ?? this.jobListUiState,
     );
   }
@@ -49,9 +55,23 @@ class JobListNotifier extends AutoDisposeNotifier<JobListState> {
   }
 
   void updateSelectedChips(String label) {
-    final next = toggleJobCategorySelection(state.selectedCategories, label);
-    // 이미 선택된 상태를 다시 누르면(전체 재탭, 하나 남은 칩) 그대로 둔다.
-    // 단, 불러오기에 실패한 상태라면 다시 시도한다.
+    _selectCategories(
+      toggleJobCategorySelection(state.selectedCategories, label),
+    );
+  }
+
+  void applySelectedCategories(Set<JobCategory> categories) {
+    final ordered = JobCategory.values.where(categories.contains).toSet();
+    _selectCategories(ordered);
+    if (ordered.isNotEmpty) {
+      final labels = ordered.map((category) => category.label).join(', ');
+      showHapHapToast(
+        HapHapToastVisuals(message: '$labels 직군의 공고를 볼 수 있어요', isAlarm: false),
+      );
+    }
+  }
+
+  void _selectCategories(Set<JobCategory> next) {
     if (setEquals(next, state.selectedCategories) &&
         state.jobListUiState is! UiStateFailure) {
       return;
@@ -60,10 +80,17 @@ class JobListNotifier extends AutoDisposeNotifier<JobListState> {
     getJobList();
   }
 
-  Future<void> getJobList() async {
+  Future<void> refresh() => _loadJobList(keepCurrent: true);
+
+  Future<void> getJobList() => _loadJobList();
+
+  Future<void> _loadJobList({bool keepCurrent = false}) async {
     if (_disposed) return;
     final request = ++_request;
-    state = state.copyWith(jobListUiState: const UiStateLoading());
+    final keepVisible = keepCurrent && state.jobListUiState is UiStateSuccess;
+    if (!keepVisible) {
+      state = state.copyWith(jobListUiState: const UiStateLoading());
+    }
 
     final category = state.selectedCategories.isEmpty
         ? null
@@ -77,10 +104,13 @@ class JobListNotifier extends AutoDisposeNotifier<JobListState> {
       case Ok(:final value):
         state = state.copyWith(
           jobList: value,
+          isInitialLoading: false,
           jobListUiState: UiStateSuccess(value),
         );
       case Err(:final error):
+        if (keepVisible) return;
         state = state.copyWith(
+          isInitialLoading: false,
           jobListUiState: UiStateFailure(error.toString()),
         );
     }

@@ -7,6 +7,8 @@ import '../../core/image/image_picking.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/type/button_type.dart';
 import '../../core/widgets/button/haphap_basic_button.dart';
+import '../../core/widgets/circular_progress_indicator/haphap_loading_ring.dart';
+import '../../core/widgets/error/haphap_error_view.dart';
 import '../../core/widgets/modal/haphap_dialog.dart';
 import '../../core/widgets/toast/haphap_toast_trigger.dart';
 import '../../core/widgets/toast/haphap_toast_visuals.dart';
@@ -68,11 +70,42 @@ class RegisterPage extends ConsumerWidget {
       }
     });
 
+    if (state.registerUiState is RegisterUiStateLoading) {
+      return const PopScope(
+        canPop: false,
+        child: Scaffold(
+          backgroundColor: AppColors.white,
+          body: Center(child: HapHapLoadingRing(size: 94, label: '등록 중')),
+        ),
+      );
+    }
+
+    if (state.registerUiState is RegisterUiStateSubmissionFailure) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) notifier.onBackClick();
+        },
+        child: Scaffold(
+          backgroundColor: AppColors.white,
+          body: SafeArea(
+            child: Column(
+              children: [
+                RegisterTopBar(
+                  isText: false,
+                  onBackClick: notifier.onBackClick,
+                ),
+                const Expanded(child: HapHapErrorView(center: true)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     // iOS 밀어서 뒤로 가기도 상단 뒤로 가기와 같게 — 첫 단계에서만 화면을
     // 닫고, 그 외에는 이전 단계로(등록 요청 중에는 막음).
-    final canPopRoute =
-        state.step == RegisterStep.selectProcess &&
-        state.registerUiState is! RegisterUiStateLoading;
+    final canPopRoute = state.step == RegisterStep.selectProcess;
     return PopScope(
       canPop: canPopRoute,
       onPopInvokedWithResult: (didPop, _) {

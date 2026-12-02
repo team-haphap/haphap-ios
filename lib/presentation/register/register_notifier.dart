@@ -200,6 +200,10 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
   /// 상단 뒤로 가기. 첫 단계면 false를 돌려 화면이 닫히게 한다.
   bool onBackClick() {
     if (state.registerUiState is RegisterUiStateLoading) return true;
+    if (state.registerUiState is RegisterUiStateSubmissionFailure) {
+      state = state.copyWith(registerUiState: const RegisterUiStateIdle());
+      return true;
+    }
     // 등록이 끝난 뒤에는 확인 화면으로 돌아가지 않고 완료와 똑같이 나간다.
     if (state.step == RegisterStep.complete) {
       onFinishClick();
@@ -565,8 +569,9 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
         } else if (code == 'DUPLICATE_REGISTRATION') {
           _toast('이미 등록한 결과입니다', isAlarm: true);
         } else {
-          // 입력값은 그대로 두고 STEP 5에 머문다.
-          _toast(_errorToastMessage);
+          state = state.copyWith(
+            registerUiState: RegisterUiStateSubmissionFailure(error.toString()),
+          );
         }
     }
   }

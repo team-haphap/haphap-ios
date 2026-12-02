@@ -20,12 +20,14 @@ class JobPostingGrid extends StatelessWidget {
     required this.emptyText,
     required this.onCardClick,
     this.controller,
+    this.onIconFilterClick,
     this.isError = false,
   });
 
   /// 비어있으면 "전체" 선택.
   final Set<JobCategory> selectedCategories;
   final ValueChanged<String> onFilterClick;
+  final VoidCallback? onIconFilterClick;
 
   /// null이면 목록 영역을 비워 둔다(불러오는 중·실패). 빈 목록이면 [emptyText].
   final List<JobListItemModel>? items;
@@ -43,10 +45,13 @@ class JobPostingGrid extends StatelessWidget {
     final list = items;
     return Column(
       children: [
-        // 필터 아이콘은 인터랙션 없음(화면설계서).
         HapHapCategoryChipList(
           selectedCategories: selectedCategories,
           onFilterClick: onFilterClick,
+          onIconFilterClick: onIconFilterClick,
+          filterBadgeCount: onIconFilterClick == null
+              ? 0
+              : selectedCategories.length,
         ),
         const SizedBox(height: 10),
         Expanded(

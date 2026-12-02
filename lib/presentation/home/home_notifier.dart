@@ -15,6 +15,9 @@ import 'home_riverpod.dart';
 class HomeState {
   const HomeState({
     this.popularLoading = true,
+    this.initialBannerLoading = true,
+    this.initialPopularLoading = true,
+    this.initialUserSectionsLoading = true,
     this.popularError = false,
     this.bannerList = const [],
     this.selectedCategories = const {},
@@ -24,6 +27,9 @@ class HomeState {
   });
 
   final bool popularLoading;
+  final bool initialBannerLoading;
+  final bool initialPopularLoading;
+  final bool initialUserSectionsLoading;
   final bool popularError;
   final List<HomeBannerModel> bannerList;
 
@@ -40,6 +46,9 @@ class HomeState {
 
   HomeState copyWith({
     bool? popularLoading,
+    bool? initialBannerLoading,
+    bool? initialPopularLoading,
+    bool? initialUserSectionsLoading,
     bool? popularError,
     List<HomeBannerModel>? bannerList,
     Set<JobCategory>? selectedCategories,
@@ -49,6 +58,11 @@ class HomeState {
   }) {
     return HomeState(
       popularLoading: popularLoading ?? this.popularLoading,
+      initialBannerLoading: initialBannerLoading ?? this.initialBannerLoading,
+      initialPopularLoading:
+          initialPopularLoading ?? this.initialPopularLoading,
+      initialUserSectionsLoading:
+          initialUserSectionsLoading ?? this.initialUserSectionsLoading,
       popularError: popularError ?? this.popularError,
       bannerList: bannerList ?? this.bannerList,
       selectedCategories: selectedCategories ?? this.selectedCategories,
@@ -63,7 +77,8 @@ class HomeState {
 /// Android `HomeViewModel.kt`에 대응.
 class HomeNotifier extends Notifier<HomeState> {
   bool _disposed = false;
-  bool _refreshing = false;
+  Future<void>? _userSectionRefresh;
+  int _bannerRequest = 0;
 
   @override
   HomeState build() {
@@ -79,12 +94,14 @@ class HomeNotifier extends Notifier<HomeState> {
   }
 
   Future<void> _fetchBannerList() async {
+    final request = ++_bannerRequest;
     final result = await ref.read(homeRepositoryProvider).getBannerList();
-    if (_disposed) return;
+    if (_disposed || request != _bannerRequest) return;
     switch (result) {
       case Ok(:final value):
-        state = state.copyWith(bannerList: value);
+        state = state.copyWith(bannerList: value, initialBannerLoading: false);
       case Err(:final error):
+        state = state.copyWith(initialBannerLoading: false);
         debugPrint('배너 목록 조회 실패: $error');
     }
   }
@@ -151,13 +168,18 @@ class HomeNotifier extends Notifier<HomeState> {
           state = state.copyWith(
             popularJobCardList: value,
             popularLoading: false,
+            initialPopularLoading: false,
             popularError: false,
           );
         }
       case Err(:final error):
         // Android `HomeErrorComponent` — 네트워크가 안 될 때 빈 목록 대신
         // "네트워크 연결을 확인해주세요" 상태를 보여준다.
-        state = state.copyWith(popularLoading: false, popularError: true);
+        state = state.copyWith(
+          popularLoading: false,
+          popularError: true,
+          initialPopularLoading: false,
+        );
         debugPrint('인기 공고 조회 실패: $error');
     }
   }
@@ -200,15 +222,29 @@ class HomeNotifier extends Notifier<HomeState> {
     }
   }
 
-  /// Android는 `ON_RESUME`마다 호출한다 — 화면 복귀/앱 복귀 시 갱신.
+  Future<void> refresh() async {
+    if (_disposed) return;
+    await Future.wait([
+      _fetchBannerList(),
+      _userSectionRefresh ?? refreshUserSections(),
+      refreshPopularPostings(),
+    ]);
+  }
+
+  /// 화면 또는 앱으로 돌아오면 기존 목록을 표시한 채 갱신한다.
   Future<void> refreshUserSections() async {
-    if (_disposed || _refreshing) return;
-    _refreshing = true;
+    if (_disposed || _userSectionRefresh != null) return;
+    _userSectionRefresh = Future.wait([
+      _fetchMyApplications(),
+      _fetchRecentViews(),
+    ]).then((_) {});
     try {
-      // 기존 목록은 유지한 채 백그라운드에서 두 영역을 갱신한다.
-      await Future.wait([_fetchMyApplications(), _fetchRecentViews()]);
+      await _userSectionRefresh;
     } finally {
-      _refreshing = false;
+      _userSectionRefresh = null;
+      if (!_disposed && state.initialUserSectionsLoading) {
+        state = state.copyWith(initialUserSectionsLoading: false);
+      }
     }
   }
 }

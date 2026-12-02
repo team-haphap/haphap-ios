@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/widgets/error/haphap_error_view.dart';
+import '../../core/widgets/refresh/haphap_pull_refresh.dart';
 import '../../core/widgets/topbar/haphap_text_top_bar.dart';
 import '../jobdetail/job_detail_page.dart';
 import '../mypage/mypage_navigation.dart';
@@ -52,43 +53,47 @@ class _ScrapListPageState extends ConsumerState<ScrapListPage>
               ),
             ),
             Expanded(
-              child: state.isError
-                  ? const HapHapErrorView(topPadding: 100)
-                  : state.isEmpty
-                  ? Center(
-                      child: Text(
-                        '찜한 공고가 아직 없어요',
-                        style: AppTextStyles.captionSemiBold12.copyWith(
-                          color: AppColors.gray400,
-                        ),
-                      ),
-                    )
-                  : ListView.separated(
-                      padding: EdgeInsets.fromLTRB(
-                        20,
-                        12,
-                        20,
-                        12 + MediaQuery.paddingOf(context).bottom,
-                      ),
-                      itemCount: state.scrapList.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final scrap = state.scrapList[index];
-                        return MyPageListItem(
-                          key: ValueKey(scrap.postingId),
-                          imageUrl: scrap.logoImageUrl,
-                          companyName: scrap.companyName,
-                          chipText: scrap.category,
-                          title: scrap.title,
-                          onItemClick: () => _openDetail(scrap.postingId),
-                          trailing: ScrapHeartButton(
-                            isScrapped: scrap.isScrapped,
-                            onClick: () =>
-                                notifier.onScrapClick(scrap.postingId),
+              child: HapHapPullRefresh(
+                onRefresh: notifier.getScraps,
+                hasScrollable: !state.isError && !state.isEmpty,
+                child: state.isError
+                    ? const HapHapErrorView(topPadding: 100)
+                    : state.isEmpty
+                    ? Center(
+                        child: Text(
+                          '찜한 공고가 아직 없어요',
+                          style: AppTextStyles.captionSemiBold12.copyWith(
+                            color: AppColors.gray400,
                           ),
-                        );
-                      },
-                    ),
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: EdgeInsets.fromLTRB(
+                          20,
+                          12,
+                          20,
+                          12 + MediaQuery.paddingOf(context).bottom,
+                        ),
+                        itemCount: state.scrapList.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) {
+                          final scrap = state.scrapList[index];
+                          return MyPageListItem(
+                            key: ValueKey(scrap.postingId),
+                            imageUrl: scrap.logoImageUrl,
+                            companyName: scrap.companyName,
+                            chipText: scrap.category,
+                            title: scrap.title,
+                            onItemClick: () => _openDetail(scrap.postingId),
+                            trailing: ScrapHeartButton(
+                              isScrapped: scrap.isScrapped,
+                              onClick: () =>
+                                  notifier.onScrapClick(scrap.postingId),
+                            ),
+                          );
+                        },
+                      ),
+              ),
             ),
           ],
         ),

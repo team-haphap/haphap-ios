@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/widgets/error/haphap_error_view.dart';
 import '../../core/widgets/textfield/haphap_search_text_field.dart';
 import '../../core/widgets/toast/haphap_toast_trigger.dart';
 import '../../core/widgets/toast/haphap_toast_visuals.dart';
@@ -14,6 +15,7 @@ import 'search_riverpod.dart';
 import 'widgets/search_default_section.dart';
 import 'widgets/search_result_section.dart';
 import 'widgets/searching_section.dart';
+import 'widgets/search_skeleton.dart';
 
 // Android `0da3de0c` — 300ms -> 200ms.
 const _searchDebounce = Duration(milliseconds: 200);
@@ -39,10 +41,6 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   void initState() {
     super.initState();
     _controller.addListener(_onTextChanged);
-    // Android `115125de` — 검색 화면에 들어오면 바로 입력할 수 있게 포커스를 준다.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focusNode.requestFocus();
-    });
   }
 
   void _onTextChanged() {
@@ -106,6 +104,19 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(searchProvider);
     final notifier = ref.read(searchProvider.notifier);
+    final showError = state.hasInitialError;
+    ref.listen(searchProvider.select((state) => state.isInitialLoading), (
+      previous,
+      isLoading,
+    ) {
+      if (previous == true &&
+          !isLoading &&
+          !ref.read(searchProvider).hasInitialError) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _focusNode.requestFocus();
+        });
+      }
+    });
 
     return Scaffold(
       backgroundColor: AppColors.white,
@@ -128,50 +139,62 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    Expanded(
-                      child: HapHapSearchTextField(
-                        controller: _controller,
-                        focusNode: _focusNode,
-                        // 화면설계서 1-1·1-2: 진입 시 플레이스홀더 없이 커서만,
-                        // 지운 뒤에도 다시 보이지 않는다.
-                        placeholder: '',
-                        onSearch: () =>
-                            _runSearch(_controller.text, saveRecent: true),
+                    if (!showError)
+                      Expanded(
+                        child: state.isInitialLoading
+                            ? const SearchFieldSkeleton()
+                            : HapHapSearchTextField(
+                                controller: _controller,
+                                focusNode: _focusNode,
+                                // 화면설계서 1-1·1-2: 진입 시 플레이스홀더 없이 커서만,
+                                // 지운 뒤에도 다시 보이지 않는다.
+                                placeholder: '',
+                                onSearch: () => _runSearch(
+                                  _controller.text,
+                                  saveRecent: true,
+                                ),
+                              ),
                       ),
-                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 10),
               Expanded(
-                child: switch (state.section) {
-                  SearchSection.defaultSection => SearchDefaultSection(
-                    recentSearchUiState: state.recentSearchListUiState,
-                    recentSearchList: state.recentSearchList,
-                    popularKeywordList: state.popularKeywordList,
-                    showPopular: !state.hasInput,
-                    // 최근 검색어를 다시 고르면 날짜 갱신·맨 위로(3-1).
-                    onRecentItemClick: (k) => _runSearch(k, saveRecent: true),
-                    onDeleteClick: notifier.deleteRecentSearchItem,
-                    // 인기·관련 검색어는 최근 검색어에 저장하지 않는다(3-1).
-                    onPopularItemClick: (k) => _runSearch(k, saveRecent: false),
-                  ),
-                  SearchSection.searching => SearchingSection(
-                    searchAutoCompleteList: state.searchAutoCompleteList,
-                    relatedKeywordList: state.relatedKeywordList,
-                    onAutoCompleteItemClick: _openJobDetail,
-                    onRelatedItemClick: (k) => _runSearch(k, saveRecent: false),
-                  ),
-                  SearchSection.result => SearchResultSection(
-                    searchResultUiState: state.searchResultListUiState,
-                    selectedCategories: state.selectedCategories,
-                    onFilterClick: notifier.updateSelectedChips,
-                    searchResultList: state.searchResultList,
-                    onCardClick: _openJobDetail,
-                    onLoadMoreSearchList: () =>
-                        notifier.getSearchResultList(hasNextPage: true),
-                  ),
-                },
+                child: showError
+                    ? const HapHapErrorView(center: true)
+                    : state.isInitialLoading
+                    ? const SearchSkeleton()
+                    : switch (state.section) {
+                        SearchSection.defaultSection => SearchDefaultSection(
+                          recentSearchUiState: state.recentSearchListUiState,
+                          recentSearchList: state.recentSearchList,
+                          popularKeywordList: state.popularKeywordList,
+                          showPopular: !state.hasInput,
+                          // 최근 검색어를 다시 고르면 날짜 갱신·맨 위로(3-1).
+                          onRecentItemClick: (k) =>
+                              _runSearch(k, saveRecent: true),
+                          onDeleteClick: notifier.deleteRecentSearchItem,
+                          // 인기·관련 검색어는 최근 검색어에 저장하지 않는다(3-1).
+                          onPopularItemClick: (k) =>
+                              _runSearch(k, saveRecent: false),
+                        ),
+                        SearchSection.searching => SearchingSection(
+                          searchAutoCompleteList: state.searchAutoCompleteList,
+                          relatedKeywordList: state.relatedKeywordList,
+                          onAutoCompleteItemClick: _openJobDetail,
+                          onRelatedItemClick: (k) =>
+                              _runSearch(k, saveRecent: false),
+                        ),
+                        SearchSection.result => SearchResultSection(
+                          searchResultUiState: state.searchResultListUiState,
+                          selectedCategories: state.selectedCategories,
+                          onFilterClick: notifier.updateSelectedChips,
+                          searchResultList: state.searchResultList,
+                          onCardClick: _openJobDetail,
+                          onLoadMoreSearchList: () =>
+                              notifier.getSearchResultList(hasNextPage: true),
+                        ),
+                      },
               ),
             ],
           ),

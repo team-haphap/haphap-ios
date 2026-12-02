@@ -54,6 +54,15 @@ class SearchState {
   final bool hasNextSearchResult;
   final String? storedSearchText;
 
+  bool get isInitialLoading =>
+      recentSearchListUiState is UiStateIdle ||
+      popularKeywordUiState is UiStateIdle ||
+      popularKeywordUiState is UiStateLoading;
+
+  bool get hasInitialError =>
+      recentSearchListUiState is UiStateFailure ||
+      popularKeywordUiState is UiStateFailure;
+
   SearchSection get section {
     if (searchResultListUiState is! UiStateIdle) return SearchSection.result;
     if (searchAutoCompleteList.isNotEmpty || relatedKeywordList.isNotEmpty) {
@@ -245,6 +254,7 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
           recentSearchListUiState: UiStateSuccess(value),
         );
       case Err(:final error):
+        if (state.recentSearchListUiState is UiStateSuccess) return;
         state = state.copyWith(
           recentSearchListUiState: UiStateFailure(error.toString()),
         );
@@ -270,10 +280,11 @@ class SearchNotifier extends AutoDisposeNotifier<SearchState> {
           popularKeywordUiState: UiStateSuccess(value),
         );
       case Err(:final error):
-        // 화면설계서 4-2: 실패 시 이전 목록 유지.
         debugPrint('인기 검색어 불러오기 실패: $error');
         state = state.copyWith(
-          popularKeywordUiState: UiStateSuccess(state.popularKeywordList),
+          popularKeywordUiState: state.popularKeywordList.isEmpty
+              ? UiStateFailure(error.toString())
+              : UiStateSuccess(state.popularKeywordList),
         );
     }
   }
