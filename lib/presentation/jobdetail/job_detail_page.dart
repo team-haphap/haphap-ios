@@ -105,8 +105,10 @@ class _JobDetailPageState extends ConsumerState<JobDetailPage> {
               }
             },
             // 공고 정보를 받기 전에는 막는다(notifier에서도 막음).
+            onScrapClick: notifier.onScrapClick,
             onAlarmClick: notifier.onAlarmClick,
             onMoreClick: () {},
+            isScrapActive: state.isScrapActive,
             isAlarmActive: state.isAlarmActive,
           ),
         ),

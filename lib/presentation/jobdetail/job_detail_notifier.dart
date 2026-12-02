@@ -10,6 +10,8 @@ import '../../data/model/detail/job_result_tab_model.dart';
 import '../../data/model/detail/job_step_model.dart';
 import '../../data/model/detail/job_step_report_model.dart';
 import '../../data/model/detail/job_title_model.dart';
+import '../mypage/mypage_riverpod.dart';
+import '../scrap/scrap_list_notifier.dart';
 import 'job_detail_riverpod.dart';
 import 'job_detail_side_effect.dart';
 import 'job_detail_ui_state.dart';
@@ -20,6 +22,7 @@ class JobDetailState {
     this.titleInfo = const JobTitleModel(),
     this.bannerImageUrl = '',
     this.isAlarmActive = false,
+    this.isScrapActive = false,
     this.stages = const [],
     this.resultTabs = const [],
     this.selectedTab = 0,
@@ -43,6 +46,7 @@ class JobDetailState {
   final JobTitleModel titleInfo;
   final String bannerImageUrl;
   final bool isAlarmActive;
+  final bool isScrapActive;
   final List<JobStepModel> stages;
   final List<JobResultTabModel> resultTabs;
   final int selectedTab;
@@ -56,6 +60,7 @@ class JobDetailState {
     JobTitleModel? titleInfo,
     String? bannerImageUrl,
     bool? isAlarmActive,
+    bool? isScrapActive,
     List<JobStepModel>? stages,
     List<JobResultTabModel>? resultTabs,
     int? selectedTab,
@@ -73,6 +78,7 @@ class JobDetailState {
       titleInfo: titleInfo ?? this.titleInfo,
       bannerImageUrl: bannerImageUrl ?? this.bannerImageUrl,
       isAlarmActive: isAlarmActive ?? this.isAlarmActive,
+      isScrapActive: isScrapActive ?? this.isScrapActive,
       stages: stages ?? this.stages,
       resultTabs: resultTabs ?? this.resultTabs,
       selectedTab: selectedTab ?? this.selectedTab,
@@ -134,6 +140,7 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
   Future<void> _fetchJobPostingDetail() async {
     // 이 요청이 나간 뒤 알림을 바꿨다면, 응답의 (이전) 알림 상태는 쓰지 않는다.
     final alarmRevision = _alarmRevision;
+    final scrapRevision = _scrapRevision;
     final result = await ref
         .read(jobDetailRepositoryProvider)
         .getJobPostingDetail(_postingId);
@@ -150,6 +157,10 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
           isAlarmActive: _alarmBusy || alarmRevision != _alarmRevision
               ? null
               : value.alarmEnabled,
+          // 찜도 같은 기준: 요청 중이거나 그 사이 바꿨다면 응답 값을 쓰지 않는다.
+          isScrapActive: _scrapBusy || scrapRevision != _scrapRevision
+              ? null
+              : value.isScrapped,
           uiState: const JobDetailUiStateSuccess(),
           hasLoadedDetail: true,
         );
@@ -292,6 +303,41 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
       }
     } finally {
       _alarmBusy = false;
+    }
+  }
+
+  /// 찜 요청 중 — 연타해도 한 번만 보낸다(Android `scrapJob`과 같음).
+  bool _scrapBusy = false;
+
+  /// 찜을 바꾼 횟수 — 바꾸기 전에 출발한 상세 응답이 되돌리지 않게.
+  int _scrapRevision = 0;
+
+  /// 화면설계서: 찜 추가·취소할 때마다 토스트. 실패하면 상태 그대로, 토스트 없음.
+  Future<void> onScrapClick() async {
+    if (_scrapBusy || !state.hasLoadedDetail) return;
+    _scrapBusy = true;
+    try {
+      final isScrapActive = state.isScrapActive;
+      final repository = ref.read(scrapRepositoryProvider);
+      final result = isScrapActive
+          ? await repository.deleteScrap(_postingId)
+          : await repository.postScrap(_postingId);
+      if (_disposed) return;
+      switch (result) {
+        case Ok(:final value):
+          _scrapRevision++;
+          state = state.copyWith(isScrapActive: value);
+          showHapHapToast(
+            HapHapToastVisuals(
+              message: value ? scrapAddedMessage : scrapRemovedMessage,
+              isAlarm: false,
+            ),
+          );
+        case Err(:final error):
+          debugPrint('찜 ${isScrapActive ? '취소' : '추가'} 실패: $error');
+      }
+    } finally {
+      _scrapBusy = false;
     }
   }
 }

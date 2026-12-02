@@ -26,6 +26,7 @@ extension JobDetailDtoMapper on JobDetailDto {
       participant: toParticipantModel(),
       reports: toStepReportModels(),
       alarmEnabled: alarmEnabled,
+      isScrapped: isScrapped,
     );
   }
 

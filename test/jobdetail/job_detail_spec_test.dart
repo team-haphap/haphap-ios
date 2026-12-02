@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haphap_ios/presentation/jobdetail/job_detail_notifier.dart';
+import 'package:haphap_ios/presentation/mypage/mypage_riverpod.dart';
+import 'package:haphap_ios/data/repository/api/scrap/scrap_repository.dart';
+import 'package:haphap_ios/data/model/scrap/scrap_model.dart';
 import 'package:haphap_ios/core/util/result.dart';
 import 'package:haphap_ios/data/mapper/detail/job_detail_mapper.dart';
 import 'package:haphap_ios/data/model/detail/job_detail_model.dart';
@@ -37,12 +41,14 @@ class _Repo implements JobDetailRepository {
 
   Completer<void>? detailGate;
   bool alarmEnabledOnServer = false;
+  bool scrappedOnServer = false;
   bool detailFails = false;
 
   @override
   Future<Result<JobDetailModel>> getJobPostingDetail(int postingId) async {
     detailCalls++;
     final enabled = alarmEnabledOnServer; // 요청 시점의 서버 값.
+    final scrapped = scrappedOnServer;
     final gate = detailGate;
     if (gate != null) await gate.future;
     if (detailFails) return Err(Exception('404 POSTING_NOT_FOUND'));
@@ -50,6 +56,7 @@ class _Repo implements JobDetailRepository {
       JobDetailModel(
         titleInfo: JobTitleModel(companyName: '카카오 $detailCalls'),
         alarmEnabled: enabled,
+        isScrapped: scrapped,
       ),
     );
   }
@@ -102,6 +109,26 @@ class _Repo implements JobDetailRepository {
   }
 }
 
+class _Scraps implements ScrapRepository {
+  final calls = <String>[];
+  Completer<Result<bool>>? gate;
+
+  @override
+  Future<Result<List<ScrapModel>>> getScraps() async => const Ok([]);
+
+  @override
+  Future<Result<bool>> postScrap(int postingId) {
+    calls.add('post');
+    return (gate = Completer()).future;
+  }
+
+  @override
+  Future<Result<bool>> deleteScrap(int postingId) {
+    calls.add('delete');
+    return (gate = Completer()).future;
+  }
+}
+
 class _Views implements ViewCountRepository {
   @override
   Future<Result<void>> patchRecordView(int postingId) async => const Ok(null);
@@ -117,13 +144,16 @@ Future<void> _settle() async {
 
 void main() {
   late _Repo repo;
+  late _Scraps scraps;
   late ProviderContainer c;
 
   setUp(() {
     repo = _Repo();
+    scraps = _Scraps();
     c = ProviderContainer(
       overrides: [
         jobDetailRepositoryProvider.overrideWithValue(repo),
+        scrapRepositoryProvider.overrideWithValue(scraps),
         viewCountRepositoryProvider.overrideWithValue(_Views()),
       ],
     );
@@ -362,5 +392,62 @@ void main() {
     expect(find.text('문제가 발생했어요!'), findsOneWidget);
     expect(find.text('일시적인 오류가 발생했어요\n잠시 후 다시 시도해주세요'), findsOneWidget);
     expect(find.text('등록하기'), findsNothing);
+  });
+
+  group('찜', () {
+    JobDetailState state() => c.read(jobDetailProvider(7));
+
+    test('서버의 찜 상태로 시작하고, 받기 전에는 눌러도 요청 안 함', () async {
+      repo.scrappedOnServer = true;
+      repo.detailGate = Completer();
+      start();
+      await _settle();
+      await c.read(jobDetailProvider(7).notifier).onScrapClick();
+      expect(scraps.calls, isEmpty);
+      repo.detailGate!.complete();
+      await _settle();
+      expect(state().isScrapActive, isTrue);
+    });
+
+    test('연타해도 한 번만, 성공하면 서버 응답대로 바뀐다', () async {
+      start();
+      await _settle();
+      final n = c.read(jobDetailProvider(7).notifier);
+      unawaited(n.onScrapClick());
+      unawaited(n.onScrapClick());
+      expect(scraps.calls, ['post']);
+      scraps.gate!.complete(const Ok(true));
+      await _settle();
+      expect(state().isScrapActive, isTrue);
+      unawaited(n.onScrapClick());
+      expect(scraps.calls, ['post', 'delete']);
+      scraps.gate!.complete(const Ok(false));
+      await _settle();
+      expect(state().isScrapActive, isFalse);
+    });
+
+    test('실패하면 그대로', () async {
+      start();
+      await _settle();
+      unawaited(c.read(jobDetailProvider(7).notifier).onScrapClick());
+      scraps.gate!.complete(Err(Exception('500')));
+      await _settle();
+      expect(state().isScrapActive, isFalse);
+    });
+
+    test('찜한 뒤 늦게 온 이전 상세 응답이 되돌리지 않는다', () async {
+      start();
+      await _settle();
+      final n = c.read(jobDetailProvider(7).notifier);
+      repo.detailGate = Completer();
+      unawaited(n.onRefreshClick());
+      await _settle();
+      unawaited(n.onScrapClick());
+      scraps.gate!.complete(const Ok(true));
+      await _settle();
+      repo.detailGate!.complete(); // 찜 전 값(false)을 가진 응답
+      await _settle();
+      expect(state().isScrapActive, isTrue);
+    });
   });
 }

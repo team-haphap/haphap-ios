@@ -6,8 +6,8 @@ import '../../core/widgets/toast/haphap_toast_visuals.dart';
 import '../../data/model/scrap/scrap_model.dart';
 import '../mypage/mypage_riverpod.dart';
 
-const scrapRemovedMessage = '찜한 공고에서 취소했어요';
-const scrapAddedMessage = '찜한 공고에 추가했어요';
+const scrapRemovedMessage = '찜한 공고에서 취소했어요.';
+const scrapAddedMessage = '찜한 공고에 추가했어요.';
 
 /// Android `ScrapListContract.State`에 대응.
 class ScrapListState {

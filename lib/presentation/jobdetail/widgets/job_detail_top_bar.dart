@@ -9,14 +9,18 @@ class JobDetailTopBar extends StatelessWidget {
   const JobDetailTopBar({
     super.key,
     required this.onBackClick,
+    required this.onScrapClick,
     required this.onAlarmClick,
     required this.onMoreClick,
+    this.isScrapActive = false,
     this.isAlarmActive = false,
   });
 
   final VoidCallback onBackClick;
+  final VoidCallback onScrapClick;
   final VoidCallback onAlarmClick;
   final VoidCallback onMoreClick;
+  final bool isScrapActive;
   final bool isAlarmActive;
 
   @override
@@ -43,6 +47,20 @@ class JobDetailTopBar extends StatelessWidget {
             ),
           ),
           const Spacer(),
+          NoRippleClickable(
+            onTap: onScrapClick,
+            child: SvgPicture.asset(
+              isScrapActive
+                  ? 'assets/icons/jobdetail/icn_scrap_selected_44.svg'
+                  : 'assets/icons/jobdetail/icn_scrap_default_44.svg',
+              width: 44,
+              height: 44,
+              colorFilter: ColorFilter.mode(
+                isScrapActive ? AppColors.subRed : AppColors.gray700,
+                BlendMode.srcIn,
+              ),
+            ),
+          ),
           NoRippleClickable(
             onTap: onAlarmClick,
             child: SvgPicture.asset(

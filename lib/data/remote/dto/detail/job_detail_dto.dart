@@ -13,6 +13,7 @@ class JobDetailDto {
     required this.summary,
     required this.registrations,
     required this.alarmEnabled,
+    this.isScrapped = false,
   });
 
   factory JobDetailDto.fromJson(Map<String, dynamic> json) {
@@ -40,6 +41,7 @@ class JobDetailDto {
         JobDetailRegistrationDto.fromJson,
       ),
       alarmEnabled: json['alarmEnabled'] as bool? ?? false,
+      isScrapped: json['isScrapped'] as bool? ?? false,
     );
   }
 
@@ -53,6 +55,7 @@ class JobDetailDto {
   final JobDetailSummaryDto summary;
   final List<JobDetailRegistrationDto> registrations;
   final bool alarmEnabled;
+  final bool isScrapped;
 }
 
 class JobDetailSummaryDto {

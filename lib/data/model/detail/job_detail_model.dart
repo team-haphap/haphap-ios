@@ -10,6 +10,7 @@ class JobDetailModel {
     this.participant = const JobParticipantModel(),
     this.reports = const [],
     required this.alarmEnabled,
+    this.isScrapped = false,
   });
 
   final JobTitleModel titleInfo;
@@ -17,4 +18,5 @@ class JobDetailModel {
   final JobParticipantModel participant;
   final List<JobStepReportModel> reports;
   final bool alarmEnabled;
+  final bool isScrapped;
 }
