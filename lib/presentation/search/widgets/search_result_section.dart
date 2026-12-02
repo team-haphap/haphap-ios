@@ -98,6 +98,8 @@ class _SearchResultSectionState extends State<SearchResultSection> {
           ? null
           : list,
       emptyText: '검색 결과가 없습니다',
+      // 첫 페이지 실패(다음 페이지 실패는 보던 목록을 그대로 둔다).
+      isError: uiState is UiStateFailure,
       onCardClick: widget.onCardClick,
       controller: _scrollController,
     );

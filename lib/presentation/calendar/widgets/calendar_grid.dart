@@ -30,7 +30,8 @@ class CalendarGrid extends StatelessWidget {
     final selected = selectedDate?.toDateOnly();
 
     final likelihoodByDate = <DateTime, PresentChanceType>{
-      for (final model in calendarModel) model.date.toDateOnly(): model.likelihood,
+      for (final model in calendarModel)
+        model.date.toDateOnly(): model.likelihood,
     };
 
     final days = [
@@ -52,11 +53,13 @@ class CalendarGrid extends StatelessWidget {
                 child: CalendarDayCell(
                   day: day,
                   isInMonth:
-                      day.month == yearMonth.month && day.year == yearMonth.year,
+                      day.month == yearMonth.month &&
+                      day.year == yearMonth.year,
                   isToday: day.isSameDate(today),
                   isSelected: selected != null && day.isSameDate(selected),
                   likelihood:
-                      likelihoodByDate[day.toDateOnly()] ?? PresentChanceType.none,
+                      likelihoodByDate[day.toDateOnly()] ??
+                      PresentChanceType.none,
                   onTap: () => onDaySelected(day),
                 ),
               ),

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/state/ui_state.dart';
 import '../../core/type/year_month.dart';
 import '../../core/widgets/bottomsheet/haphap_date_bottom_sheet.dart';
+import '../../core/widgets/error/haphap_error_view.dart';
 import '../jobdetail/job_detail_page.dart';
 import 'calendar_riverpod.dart';
 import 'widgets/calendar_bottom.dart';
@@ -129,7 +131,13 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
             ),
           ),
           Expanded(
-            child: state.calendarPostings.isEmpty
+            child: state.calendarPostingsUiState is UiStateFailure
+                // 불러오지 못했으면 이전 날짜 공고 대신 에러 처리 뷰.
+                ? const HapHapErrorView(
+                    center: true,
+                    backgroundColor: AppColors.gray100,
+                  )
+                : state.calendarPostings.isEmpty
                 ? const CalendarPostingEmpty()
                 : ColoredBox(
                     color: AppColors.gray100,

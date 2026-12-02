@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/widgets/card/haphap_list_card.dart';
 import '../../../core/widgets/chip/haphap_category_chip_list.dart';
+import '../../../core/widgets/error/haphap_error_view.dart';
 import '../../../data/model/joblist/job_list_item_model.dart';
 import '../../../domain/entity/home/job_category.dart';
 import 'job_list_icon_empty.dart';
@@ -19,6 +20,7 @@ class JobPostingGrid extends StatelessWidget {
     required this.emptyText,
     required this.onCardClick,
     this.controller,
+    this.isError = false,
   });
 
   /// 비어있으면 "전체" 선택.
@@ -29,6 +31,9 @@ class JobPostingGrid extends StatelessWidget {
   final List<JobListItemModel>? items;
   final String emptyText;
   final ValueChanged<int> onCardClick;
+
+  /// 목록을 불러오지 못했으면 에러 처리 뷰(디자인 '에러처리뷰').
+  final bool isError;
 
   /// 검색 결과의 '끝까지 스크롤하면 더 불러오기'용.
   final ScrollController? controller;
@@ -45,7 +50,10 @@ class JobPostingGrid extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Expanded(
-          child: list == null
+          child: isError
+              // 칩은 그대로 두어 다시 누르면 재시도된다.
+              ? const HapHapErrorView(topPadding: 130)
+              : list == null
               ? const SizedBox.shrink()
               : list.isEmpty
               ? Padding(

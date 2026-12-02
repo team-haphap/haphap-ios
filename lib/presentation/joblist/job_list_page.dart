@@ -46,6 +46,7 @@ class JobListPage extends ConsumerWidget {
                   _ => null,
                 },
                 emptyText: '해당 카테고리에 등록된 공고가 없습니다',
+                isError: state.jobListUiState is UiStateFailure,
                 onCardClick: (id) => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => JobDetailPage(postingId: id),
