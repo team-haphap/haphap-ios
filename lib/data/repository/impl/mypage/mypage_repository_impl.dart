@@ -8,7 +8,10 @@ import '../../../../core/util/result.dart';
 import '../../../../core/util/run_catching.dart';
 import '../../../local/datasource/api/local_token_data_source.dart';
 import '../../../mapper/mypage/mypage_mapper.dart';
+import '../../../mapper/mypage/mypage_summary_mapper.dart';
+import '../../../model/myapplication/my_application_model.dart';
 import '../../../model/mypage/mypage_model.dart';
+import '../../../model/mypage/mypage_summary_model.dart';
 import '../../../remote/datasource/api/mypage/mypage_data_source.dart';
 import '../../../remote/dto/mypage/leave_request_dto.dart';
 import '../../../remote/dto/mypage/logout_request_dto.dart';
@@ -16,6 +19,8 @@ import '../../api/mypage/mypage_repository.dart';
 
 const _httpUnauthorized = 401;
 const _httpNotFound = 404;
+const _httpBadRequest = 400;
+const _httpConflict = 409;
 const _reachabilityTimeout = Duration(seconds: 5);
 
 class MyPageRepositoryImpl implements MyPageRepository {
@@ -83,6 +88,72 @@ class MyPageRepositoryImpl implements MyPageRepository {
       await _localTokenDataSource.clearTokens();
     });
   }
+
+  @override
+  Future<Result<MyPageSummaryModel>> getMyPageSummary() =>
+      runCatchingAsync(() async {
+        final response = await _dataSource.getMyPageSummary();
+        return response.checkData().toModel();
+      });
+
+  @override
+  Future<Result<List<MyRecentApplicationModel>>> getMyRegistrationsPreview() =>
+      runCatchingAsync(() async {
+        final response = await _dataSource.getMyRegistrationsPreview();
+        return response.checkData().map((dto) => dto.toModel()).toList();
+      });
+
+  @override
+  Future<Result<MyApplicationListModel>> getMyApplicationList(
+    MyApplicationFilter filter,
+  ) => runCatchingAsync(() async {
+    final response = await _dataSource.getMyApplicationList(filter.filterValue);
+    return response.checkData().toModel();
+  });
+
+  @override
+  Future<Result<MyPageProfileModel>> getProfile() => runCatchingAsync(() async {
+    final response = await _dataSource.getMyPage();
+    final dto = response.checkData();
+    return MyPageProfileModel(
+      nickname: removeAnonymousPrefix(dto.anonymousName),
+      profileImageUrl: dto.profileImageUrl,
+    );
+  });
+
+  @override
+  Future<Result<NicknameValidationResult>> getNicknameValidation(
+    String nickname,
+  ) => runCatchingAsync(() async {
+    try {
+      await _dataSource.getNicknameValidation(nickname);
+      return NicknameValidationResult.available;
+    } on DioException catch (e) {
+      return switch (e.response?.statusCode) {
+        _httpConflict => NicknameValidationResult.duplicated,
+        _httpBadRequest => NicknameValidationResult.invalid,
+        _ => throw e,
+      };
+    }
+  });
+
+  @override
+  Future<Result<MyPageProfileModel>> patchProfile({
+    String? nickname,
+    String? imagePath,
+    String? imageFileName,
+  }) => runCatchingAsync(() async {
+    final response = await _dataSource.patchProfile(
+      nickname: nickname,
+      imagePath: imagePath,
+      imageFileName: imageFileName,
+    );
+    final dto = response.checkData();
+    return MyPageProfileModel(
+      nickname: dto.nickname,
+      profileImageUrl: dto.profileImageUrl ?? '',
+    );
+  });
 
   /// DNS 조회는 OS 캐시로 오프라인에서도 성공할 수 있어서, 실제로 서버에
   /// 소켓을 열어 본다. 연결이 안 되면 [SocketException]이 그대로 올라간다.

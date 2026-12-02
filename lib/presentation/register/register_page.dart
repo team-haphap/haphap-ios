@@ -1,11 +1,9 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/image/image_picking.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/type/button_type.dart';
 import '../../core/widgets/button/haphap_basic_button.dart';
@@ -252,75 +250,17 @@ class RegisterPage extends ConsumerWidget {
     WidgetRef ref,
     int maxCount,
   ) async {
-    final source = await showCupertinoModalPopup<ImageSource>(
-      context: context,
-      builder: (sheetContext) => CupertinoActionSheet(
-        actions: [
-          CupertinoActionSheetAction(
-            onPressed: () => Navigator.of(sheetContext).pop(ImageSource.camera),
-            child: const Text('사진 찍기'),
+    final files = await pickImagesWithSourceSheet(context, maxCount: maxCount);
+    if (files.isEmpty || !context.mounted) return;
+    final picked = files
+        .map(
+          (file) => PickedProofImage(
+            path: file.path,
+            name: file.name,
+            sizeBytes: file.sizeBytes,
           ),
-          CupertinoActionSheetAction(
-            onPressed: () =>
-                Navigator.of(sheetContext).pop(ImageSource.gallery),
-            child: const Text('사진 보관함에서 선택'),
-          ),
-        ],
-        cancelButton: CupertinoActionSheetAction(
-          isDefaultAction: true,
-          onPressed: () => Navigator.of(sheetContext).pop(),
-          child: const Text('취소'),
-        ),
-      ),
-    );
-    if (source == null) return;
-
-    final picker = ImagePicker();
-    List<XFile> files;
-    try {
-      if (source == ImageSource.camera || maxCount <= 1) {
-        final file = await picker.pickImage(source: source);
-        files = file == null ? const [] : [file];
-      } else {
-        files = await picker.pickMultiImage(limit: maxCount);
-      }
-    } on PlatformException catch (e) {
-      final denied = e.code.contains('access_denied');
-      showHapHapToast(
-        HapHapToastVisuals(
-          message: !denied
-              ? '이미지를 불러오지 못했어요. 다시 시도해주세요.'
-              : source == ImageSource.camera
-              ? '카메라 접근 권한이 필요해요. 설정에서 허용해주세요.'
-              : '사진 접근 권한이 필요해요. 설정에서 허용해주세요.',
-          isAlarm: false,
-        ),
-      );
-      return;
-    } catch (_) {
-      showHapHapToast(
-        const HapHapToastVisuals(
-          message: '이미지를 불러오지 못했어요. 다시 시도해주세요.',
-          isAlarm: false,
-        ),
-      );
-      return;
-    }
-    if (files.isEmpty) return;
-
-    final picked = <PickedProofImage>[];
-    for (final file in files) {
-      int? size;
-      try {
-        size = await file.length();
-      } catch (_) {
-        size = null;
-      }
-      picked.add(
-        PickedProofImage(path: file.path, name: file.name, sizeBytes: size),
-      );
-    }
-    if (!context.mounted) return;
+        )
+        .toList();
     ref.read(registerProvider(jobId).notifier).onImagesPicked(picked);
   }
 }

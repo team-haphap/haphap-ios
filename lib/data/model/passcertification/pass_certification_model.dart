@@ -1,0 +1,38 @@
+/// Android `PassCertificationModel.kt`에 대응. 반려 목록 항목.
+class PassCertificationModel {
+  const PassCertificationModel({
+    required this.id,
+    required this.imageUrl,
+    required this.companyName,
+    required this.stageName,
+    required this.title,
+  });
+
+  /// registrationId.
+  final int id;
+  final String imageUrl;
+  final String companyName;
+  final String stageName;
+  final String title;
+}
+
+/// Android `PassCertificationDetailModel.kt`에 대응.
+class PassCertificationDetailModel {
+  const PassCertificationDetailModel({
+    this.companyName = '',
+    this.title = '',
+    this.stageName = '',
+    this.submittedDate = '',
+    this.rejectReason = '',
+    this.imageUrls = const [],
+  });
+
+  final String companyName;
+  final String title;
+  final String stageName;
+
+  /// "yyyy.MM.dd." 형식.
+  final String submittedDate;
+  final String rejectReason;
+  final List<String> imageUrls;
+}

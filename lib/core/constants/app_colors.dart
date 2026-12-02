@@ -18,6 +18,7 @@ class AppColors {
   static const Color sub400 = Color(0xFF041B50);
   static const Color yellow = Color(0xFFFEE500);
   static const Color subRed = Color(0xFFFF7D7D);
+  static const Color subRed2 = Color(0xFFFFF0F0);
 
   // Gray
   static const Color gray50 = Color(0xFFFAFBFB);

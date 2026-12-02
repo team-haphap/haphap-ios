@@ -3,6 +3,7 @@ import '../../../dto/base_response.dart';
 import '../../../dto/mypage/leave_request_dto.dart';
 import '../../../dto/mypage/logout_request_dto.dart';
 import '../../../dto/mypage/mypage_response_dto.dart';
+import '../../../dto/mypage/mypage_summary_response_dto.dart';
 import '../../api/mypage/mypage_data_source.dart';
 
 class MyPageDataSourceImpl implements MyPageDataSource {
@@ -24,4 +25,32 @@ class MyPageDataSourceImpl implements MyPageDataSource {
   Future<void> postLogout(LogoutRequestDto requestDto) {
     return _myPageService.logout(requestDto);
   }
+
+  @override
+  Future<BaseResponse<MyPageSummaryResponseDto>> getMyPageSummary() =>
+      _myPageService.getMyPageSummary();
+
+  @override
+  Future<BaseResponse<List<MyRegistrationPreviewDto>>>
+  getMyRegistrationsPreview() => _myPageService.getMyRegistrationsPreview();
+
+  @override
+  Future<BaseResponse<MyApplicationResponseDto>> getMyApplicationList(
+    String filter,
+  ) => _myPageService.getMyApplicationList(filter);
+
+  @override
+  Future<void> getNicknameValidation(String nickname) =>
+      _myPageService.getNicknameValidation(nickname);
+
+  @override
+  Future<BaseResponse<MemberProfileResponseDto>> patchProfile({
+    String? nickname,
+    String? imagePath,
+    String? imageFileName,
+  }) => _myPageService.patchProfile(
+    nickname: nickname,
+    imagePath: imagePath,
+    imageFileName: imageFileName,
+  );
 }

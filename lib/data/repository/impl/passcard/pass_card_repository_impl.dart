@@ -1,0 +1,42 @@
+import '../../../../core/util/result.dart';
+import '../../../../core/util/run_catching.dart';
+import '../../../mapper/passcard/pass_card_mapper.dart';
+import '../../../model/passcard/pass_card_model.dart';
+import '../../../remote/datasource/api/passcard/pass_card_data_source.dart';
+import '../../api/passcard/pass_card_repository.dart';
+
+const _pageSize = 50;
+const _maxPages = 20;
+
+class PassCardRepositoryImpl implements PassCardRepository {
+  const PassCardRepositoryImpl(this._dataSource);
+
+  final PassCardDataSource _dataSource;
+
+  @override
+  Future<Result<List<PassCardStorageModel>>> getPassCardStorage() =>
+      runCatchingAsync(() async {
+        final cards = <PassCardStorageModel>[];
+        for (var page = 0; page < _maxPages; page++) {
+          final response = await _dataSource.getPassCardStorage(
+            page: page,
+            size: _pageSize,
+          );
+          final data = response.checkData();
+          cards.addAll(data.cards.map((dto) => dto.toModel()));
+          if (data.isLast || data.cards.isEmpty) break;
+        }
+        return cards;
+      });
+
+  @override
+  Future<Result<PassCardDetailModel>> getPassCardDetail(int registrationId) =>
+      runCatchingAsync(() async {
+        final response = await _dataSource.getPassCardDetail(registrationId);
+        return response.checkData().toModel();
+      });
+
+  @override
+  Future<Result<void>> patchPassCardConfirm(int registrationId) =>
+      runCatchingAsync(() => _dataSource.patchPassCardConfirm(registrationId));
+}

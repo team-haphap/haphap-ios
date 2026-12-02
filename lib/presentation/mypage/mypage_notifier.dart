@@ -1,68 +1,113 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/state/ui_state.dart';
 import '../../core/util/result.dart';
-import '../../data/model/mypage/mypage_model.dart';
+import '../../data/model/mypage/mypage_summary_model.dart';
 import 'mypage_riverpod.dart';
+
+enum MyPageLoadState { loading, success, failure }
 
 /// Android `MyPageContract.State`에 대응.
 class MyPageState {
   const MyPageState({
-    this.profileUrl = '',
-    this.nameText = '',
-    this.nickNameText = '',
-    this.emailText = '',
-    this.myPageUiState = const UiStateIdle(),
+    this.summary,
+    this.summaryLoadState = MyPageLoadState.loading,
+    this.applicationList = const [],
+    this.applicationLoadState = MyPageLoadState.loading,
   });
 
-  final String profileUrl;
-  final String nameText;
-  final String nickNameText;
-  final String emailText;
-  final UiState<MyPageModel> myPageUiState;
+  final MyPageSummaryModel? summary;
+  final MyPageLoadState summaryLoadState;
+  final List<MyRecentApplicationModel> applicationList;
+  final MyPageLoadState applicationLoadState;
+
+  bool get isLoading => summaryLoadState == MyPageLoadState.loading;
+
+  bool get isApplicationLoading =>
+      applicationLoadState == MyPageLoadState.loading;
+
+  /// 요약을 한 번도 받지 못한 채 실패한 경우 — 에러 화면을 보여준다.
+  bool get isError =>
+      summary == null && summaryLoadState == MyPageLoadState.failure;
 
   MyPageState copyWith({
-    String? profileUrl,
-    String? nameText,
-    String? nickNameText,
-    String? emailText,
-    UiState<MyPageModel>? myPageUiState,
+    MyPageSummaryModel? summary,
+    MyPageLoadState? summaryLoadState,
+    List<MyRecentApplicationModel>? applicationList,
+    MyPageLoadState? applicationLoadState,
   }) {
     return MyPageState(
-      profileUrl: profileUrl ?? this.profileUrl,
-      nameText: nameText ?? this.nameText,
-      nickNameText: nickNameText ?? this.nickNameText,
-      emailText: emailText ?? this.emailText,
-      myPageUiState: myPageUiState ?? this.myPageUiState,
+      summary: summary ?? this.summary,
+      summaryLoadState: summaryLoadState ?? this.summaryLoadState,
+      applicationList: applicationList ?? this.applicationList,
+      applicationLoadState: applicationLoadState ?? this.applicationLoadState,
     );
   }
 }
 
-/// Android `MyPageViewModel.kt`에 대응.
+/// Android `MyPageViewModel.kt`에 대응. 화면에 돌아올 때마다 [loadMyPage]로
+/// 다시 불러온다(Android `ON_START`). 이미 받은 값이 있으면 스켈레톤 없이 갱신.
 class MyPageNotifier extends AutoDisposeNotifier<MyPageState> {
+  var _summaryRequest = 0;
+  var _previewRequest = 0;
+
   @override
   MyPageState build() {
-    Future.microtask(getMyPage);
+    Future.microtask(loadMyPage);
     return const MyPageState();
   }
 
-  Future<void> getMyPage() async {
-    state = state.copyWith(myPageUiState: const UiStateLoading());
+  Future<void> loadMyPage() async {
+    await Future.wait([_getMyPageSummary(), _getMyRegistrationsPreview()]);
+  }
 
-    final result = await ref.read(myPageRepositoryProvider).getMyPage();
+  Future<void> _getMyPageSummary() async {
+    final request = ++_summaryRequest;
+    if (state.summary == null) {
+      state = state.copyWith(summaryLoadState: MyPageLoadState.loading);
+    }
+
+    final result = await ref.read(myPageRepositoryProvider).getMyPageSummary();
+    if (request != _summaryRequest) return;
 
     switch (result) {
       case Ok(:final value):
         state = state.copyWith(
-          myPageUiState: UiStateSuccess(value),
-          profileUrl: value.profileImageUrl,
-          nameText: value.name,
-          nickNameText: value.anonymousName,
-          emailText: value.email,
+          summary: value,
+          summaryLoadState: MyPageLoadState.success,
         );
-      case Err(:final error):
+      case Err():
         state = state.copyWith(
-          myPageUiState: UiStateFailure(error.toString()),
+          summaryLoadState: state.summary == null
+              ? MyPageLoadState.failure
+              : MyPageLoadState.success,
+        );
+    }
+  }
+
+  Future<void> _getMyRegistrationsPreview() async {
+    final request = ++_previewRequest;
+    if (state.applicationLoadState != MyPageLoadState.success) {
+      state = state.copyWith(applicationLoadState: MyPageLoadState.loading);
+    }
+
+    final result = await ref
+        .read(myPageRepositoryProvider)
+        .getMyRegistrationsPreview();
+    if (request != _previewRequest) return;
+
+    switch (result) {
+      case Ok(:final value):
+        state = state.copyWith(
+          applicationList: value,
+          applicationLoadState: MyPageLoadState.success,
+        );
+      case Err():
+        // 미리보기만 실패하면 영역을 숨긴다(받은 값이 있으면 유지).
+        state = state.copyWith(
+          applicationLoadState:
+              state.applicationLoadState == MyPageLoadState.success
+              ? MyPageLoadState.success
+              : MyPageLoadState.failure,
         );
     }
   }

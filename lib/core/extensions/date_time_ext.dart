@@ -32,4 +32,16 @@ extension StringToDateTimeExt on String {
       return '';
     }
   }
+
+  /// ISO-8601 날짜시간 문자열을 "yyyy.MM.dd" 형식으로 변환한다.
+  /// [trailingDot]이면 끝에 "."을 붙인다(예: "2026.10.15.").
+  /// 파싱에 실패하면 빈 문자열을 반환한다.
+  String toDotDate({bool trailingDot = false}) {
+    final date = DateTime.tryParse(this);
+    if (date == null) return '';
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '$y.$m.$d${trailingDot ? '.' : ''}';
+  }
 }

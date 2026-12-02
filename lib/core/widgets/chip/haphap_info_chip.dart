@@ -20,6 +20,7 @@ class HapHapInfoChip extends StatelessWidget {
       InfoChipType.expected => (AppColors.primary100, AppColors.sub100),
       InfoChipType.count => (AppColors.gray500, AppColors.gray100),
       InfoChipType.closed => (AppColors.gray400, AppColors.gray100),
+      InfoChipType.closedDarkness => (AppColors.white, AppColors.gray500),
     };
 
     return Container(
