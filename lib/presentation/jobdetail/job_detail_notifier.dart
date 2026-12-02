@@ -75,25 +75,40 @@ class JobDetailState {
 /// Android `JobDetailViewModel.kt`에 대응.
 class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
   int get _postingId => arg;
+  bool _disposed = false;
 
   @override
   JobDetailState build(int arg) {
+    ref.onDispose(() => _disposed = true);
     Future.microtask(() {
-      _fetchJobPostingDetail();
-      _fetchJobPostingStages();
-      _fetchJobPostingStageStatuses();
+      state = state.copyWith(uiState: const JobDetailUiStateLoading());
+      _load();
       _recordView();
       _viewCount();
     });
     return const JobDetailState();
   }
 
-  Future<void> _fetchJobPostingDetail() async {
-    state = state.copyWith(uiState: const JobDetailUiStateLoading());
+  /// 사용자가 전형 칩을 직접 골랐는지 — 새로고침해도 고른 전형을 유지한다.
+  int? _userSelectedStageId;
 
+  /// 새로고침 진행 중 — 연타해도 한 번만 부른다.
+  Future<void>? _loading;
+
+  /// 공고 정보·전형 단계·등록 결과·참여자·실시간 제보를 모두 불러온다
+  /// (화면설계서: 페이지 진입·새로고침 버튼 탭 시 그 시점 정보로 갱신).
+  Future<void> _load() {
+    return _loading ??= Future.wait([
+      _fetchJobPostingDetail(),
+      _fetchStagesAndStatistic(),
+    ]).whenComplete(() => _loading = null);
+  }
+
+  Future<void> _fetchJobPostingDetail() async {
     final result = await ref
         .read(jobDetailRepositoryProvider)
         .getJobPostingDetail(_postingId);
+    if (_disposed) return;
 
     switch (result) {
       case Ok(:final value):
@@ -102,61 +117,67 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
           bannerImageUrl: value.bannerImageUrl,
           participant: value.participant,
           reports: value.reports,
-          isAlarmActive: value.alarmEnabled,
+          // 알림 요청이 오가는 중이면 화면의 알림 상태를 덮어쓰지 않는다.
+          isAlarmActive: _alarmBusy ? null : value.alarmEnabled,
           uiState: const JobDetailUiStateSuccess(),
         );
       case Err(:final error):
+        // 이미 보이던 정보는 그대로 둔다(새로고침 실패).
         state = state.copyWith(
           uiState: JobDetailUiStateFailure(error.toString()),
         );
     }
   }
 
-  Future<void> _fetchJobPostingStages() async {
-    final result = await ref
-        .read(jobDetailRepositoryProvider)
-        .getJobPostingStages(_postingId);
+  /// 전형 칩 목록과 진행 상태를 함께 받은 뒤, 처음에는 서버가 정한
+  /// 현재 전형(없으면 첫 번째 전형)을 골라 그 집계를 불러온다.
+  Future<void> _fetchStagesAndStatistic() async {
+    final repo = ref.read(jobDetailRepositoryProvider);
+    final (tabsResult, stepsResult) = await (
+      repo.getJobPostingStages(_postingId),
+      repo.getJobPostingStageStatuses(_postingId),
+    ).wait;
+    if (_disposed) return;
 
-    switch (result) {
+    int? defaultStageId;
+    if (stepsResult case Ok(:final value)) {
+      state = state.copyWith(stages: value.steps);
+      defaultStageId = value.defaultSelectedStageId;
+    } else if (stepsResult case Err(:final error)) {
+      debugPrint('전형 단계 진행 상태 조회 실패: $error');
+    }
+
+    switch (tabsResult) {
       case Ok(:final value):
-        state = state.copyWith(resultTabs: value);
-        if (state.selectedTab < value.length) {
-          _fetchJobPostingStageStatistic(value[state.selectedTab].stageId);
+        final wanted = _userSelectedStageId ?? defaultStageId;
+        var index = value.indexWhere((t) => t.stageId == wanted);
+        if (index < 0) index = 0;
+        state = state.copyWith(resultTabs: value, selectedTab: index);
+        // 집계는 따로 기다리지 않는다(느려도 다음 새로고침을 막지 않게).
+        if (index < value.length) {
+          _fetchJobPostingStageStatistic(value[index].stageId);
         }
       case Err(:final error):
-        state = state.copyWith(
-          uiState: JobDetailUiStateFailure(error.toString()),
-        );
+        debugPrint('전형 목록 조회 실패: $error');
     }
   }
 
-  Future<void> _fetchJobPostingStageStatuses() async {
-    final result = await ref
-        .read(jobDetailRepositoryProvider)
-        .getJobPostingStageStatuses(_postingId);
-
-    switch (result) {
-      case Ok(:final value):
-        state = state.copyWith(stages: value);
-      case Err(:final error):
-        state = state.copyWith(
-          uiState: JobDetailUiStateFailure(error.toString()),
-        );
-    }
-  }
+  /// 집계 요청 번호 — 칩을 빠르게 바꿨을 때 늦게 온 이전 칩의 숫자가
+  /// 지금 칩 아래에 보이지 않게 한다.
+  int _statisticRequest = 0;
 
   Future<void> _fetchJobPostingStageStatistic(int stageId) async {
+    final request = ++_statisticRequest;
     final result = await ref
         .read(jobDetailRepositoryProvider)
         .getJobPostingStageStatistic(_postingId, stageId);
+    if (_disposed || request != _statisticRequest) return;
 
     switch (result) {
       case Ok(:final value):
         state = state.copyWith(result: value);
       case Err(:final error):
-        state = state.copyWith(
-          uiState: JobDetailUiStateFailure(error.toString()),
-        );
+        debugPrint('전형별 집계 조회 실패: $error');
     }
   }
 
@@ -186,48 +207,44 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
     state = state.copyWith(clearSideEffect: true);
   }
 
-  Future<void> onRefreshClick() async {
-    final result = await ref
-        .read(jobDetailRepositoryProvider)
-        .getJobPostingDetail(_postingId);
-
-    switch (result) {
-      case Ok(:final value):
-        state = state.copyWith(reports: value.reports);
-      case Err(:final error):
-        debugPrint('onRefreshClick 실패: $error');
-    }
-  }
+  /// 새로고침 버튼 — 탭한 시점 기준으로 모든 정보를 다시 불러온다.
+  Future<void> onRefreshClick() => _load();
 
   void updateSelectedTab(int index) {
+    if (index < 0 || index >= state.resultTabs.length) return;
+    final stageId = state.resultTabs[index].stageId;
+    _userSelectedStageId = stageId;
     state = state.copyWith(selectedTab: index);
-    if (index >= 0 && index < state.resultTabs.length) {
-      _fetchJobPostingStageStatistic(state.resultTabs[index].stageId);
-    }
+    _fetchJobPostingStageStatistic(stageId);
   }
 
-  Future<void> onAlarmClick() async {
-    final isAlarmActive = state.isAlarmActive;
-    final repository = ref.read(jobDetailRepositoryProvider);
+  /// 알림 설정·해제 요청 중 — 연타해도 한 번만 보낸다.
+  bool _alarmBusy = false;
 
-    if (isAlarmActive) {
-      final result = await repository.deleteJobPostingAlarm(_postingId);
+  Future<void> onAlarmClick() async {
+    if (_alarmBusy) return;
+    _alarmBusy = true;
+    try {
+      final isAlarmActive = state.isAlarmActive;
+      final repository = ref.read(jobDetailRepositoryProvider);
+      final result = isAlarmActive
+          ? await repository.deleteJobPostingAlarm(_postingId)
+          : await repository.setJobPostingAlarm(_postingId);
+      if (_disposed) return;
       switch (result) {
         case Ok():
-          state = state.copyWith(isAlarmActive: false);
-          showHapHapToast(const HapHapToastVisuals(message: '알림 설정이 해제되었어요!'));
+          state = state.copyWith(isAlarmActive: !isAlarmActive);
+          // 화면설계서: 설정·해제할 때마다 토스트(3초).
+          showHapHapToast(
+            HapHapToastVisuals(
+              message: isAlarmActive ? '알림 설정이 해제되었어요!' : '알림 설정이 완료되었어요!',
+            ),
+          );
         case Err(:final error):
-          debugPrint('deleteJobPostingAlarm 실패: $error');
+          debugPrint('알림 ${isAlarmActive ? '해제' : '설정'} 실패: $error');
       }
-    } else {
-      final result = await repository.setJobPostingAlarm(_postingId);
-      switch (result) {
-        case Ok():
-          state = state.copyWith(isAlarmActive: true);
-          showHapHapToast(const HapHapToastVisuals(message: '알림 설정이 완료되었어요!'));
-        case Err(:final error):
-          debugPrint('setJobPostingAlarm 실패: $error');
-      }
+    } finally {
+      _alarmBusy = false;
     }
   }
 }

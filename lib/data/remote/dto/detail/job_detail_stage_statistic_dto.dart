@@ -10,9 +10,9 @@ class JobDetailStageStatisticDto {
   factory JobDetailStageStatisticDto.fromJson(Map<String, dynamic> json) {
     return JobDetailStageStatisticDto(
       stageId: json['stageId'] as int,
-      passCount: json['passCount'] as int,
-      failCount: json['failCount'] as int,
-      pendingCount: json['pendingCount'] as int,
+      passCount: (json['passCount'] as num?)?.toInt() ?? 0,
+      failCount: (json['failCount'] as num?)?.toInt() ?? 0,
+      pendingCount: (json['pendingCount'] as num?)?.toInt() ?? 0,
     );
   }
 

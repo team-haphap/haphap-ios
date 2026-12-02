@@ -1,3 +1,5 @@
+import '../parse_each.dart';
+
 /// Android `JobDetailDto.kt`에 대응.
 class JobDetailDto {
   const JobDetailDto({
@@ -15,22 +17,29 @@ class JobDetailDto {
 
   factory JobDetailDto.fromJson(Map<String, dynamic> json) {
     return JobDetailDto(
-      companyName: json['companyName'] as String,
-      postingTitle: json['postingTitle'] as String,
-      category: json['category'] as String,
-      location: json['location'] as String,
-      position: json['position'] as String,
-      currentState: json['currentState'] as String,
-      companyImageUrl: json['companyImageUrl'] as String,
-      summary: JobDetailSummaryDto.fromJson(
-        json['summary'] as Map<String, dynamic>,
+      // 빈 값 하나 때문에 상세 화면 전체가 비지 않게 — 글자는 빈 값으로,
+      // 목록은 깨진 항목만 빼고 받는다.
+      companyName: json['companyName'] as String? ?? '',
+      postingTitle: json['postingTitle'] as String? ?? '',
+      category: json['category'] as String? ?? '',
+      location: json['location'] as String? ?? '',
+      position: json['position'] as String? ?? '',
+      currentState: json['currentState'] as String? ?? '',
+      companyImageUrl: json['companyImageUrl'] as String? ?? '',
+      summary: json['summary'] is Map<String, dynamic>
+          ? JobDetailSummaryDto.fromJson(
+              json['summary'] as Map<String, dynamic>,
+            )
+          : const JobDetailSummaryDto(
+              registeredCount: 0,
+              profileImages: [],
+              additionalParticipantCount: 0,
+            ),
+      registrations: parseEachOrSkip(
+        json['registrations'],
+        JobDetailRegistrationDto.fromJson,
       ),
-      registrations: (json['registrations'] as List)
-          .map(
-            (e) => JobDetailRegistrationDto.fromJson(e as Map<String, dynamic>),
-          )
-          .toList(),
-      alarmEnabled: json['alarmEnabled'] as bool,
+      alarmEnabled: json['alarmEnabled'] as bool? ?? false,
     );
   }
 
@@ -55,11 +64,13 @@ class JobDetailSummaryDto {
 
   factory JobDetailSummaryDto.fromJson(Map<String, dynamic> json) {
     return JobDetailSummaryDto(
-      registeredCount: json['registeredCount'] as int,
-      profileImages: (json['profileImages'] as List)
-          .map((e) => ParticipantProfileDto.fromJson(e as Map<String, dynamic>))
-          .toList(),
-      additionalParticipantCount: json['additionalParticipantCount'] as int,
+      registeredCount: (json['registeredCount'] as num?)?.toInt() ?? 0,
+      profileImages: parseEachOrSkip(
+        json['profileImages'],
+        ParticipantProfileDto.fromJson,
+      ),
+      additionalParticipantCount:
+          (json['additionalParticipantCount'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -76,8 +87,9 @@ class ParticipantProfileDto {
 
   factory ParticipantProfileDto.fromJson(Map<String, dynamic> json) {
     return ParticipantProfileDto(
-      userId: json['userId'] as int,
-      profileImageUrl: json['profileImageUrl'] as String,
+      userId: (json['userId'] as num?)?.toInt() ?? 0,
+      // 이미지가 없으면 기본 프로필을 보여준다.
+      profileImageUrl: json['profileImageUrl'] as String? ?? '',
     );
   }
 
@@ -98,9 +110,9 @@ class JobDetailRegistrationDto {
     return JobDetailRegistrationDto(
       registrationId: json['registrationId'] as int,
       feedCreatedAt: json['feedCreatedAt'] as String,
-      nickName: json['nickName'] as String,
+      nickName: json['nickName'] as String? ?? '',
       registrationResult: json['registrationResult'] as String,
-      stage: json['stage'] as String,
+      stage: json['stage'] as String? ?? '',
     );
   }
 

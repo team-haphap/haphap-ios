@@ -1,7 +1,9 @@
+import '../parse_each.dart';
+
 /// Android `JobDetailStageStatusDto.kt`에 대응.
 ///
-/// `defaultSelectedStageId`는 API 응답엔 있지만 Android 매퍼도 쓰지 않는
-/// 필드라(`selectedTab`은 항상 0으로 시작) 동일하게 파싱만 하고 무시한다.
+/// `defaultSelectedStageId`: 처음 선택할 전형(화면설계서 — 디폴트는 현재
+/// 진행 중인 전형, 아직 시작 전이면 첫 번째 전형). 없으면 null.
 class JobDetailStageStatusListDto {
   const JobDetailStageStatusListDto({
     required this.stages,
@@ -10,17 +12,13 @@ class JobDetailStageStatusListDto {
 
   factory JobDetailStageStatusListDto.fromJson(Map<String, dynamic> json) {
     return JobDetailStageStatusListDto(
-      stages: (json['stages'] as List)
-          .map(
-            (e) => JobDetailStageStatusDto.fromJson(e as Map<String, dynamic>),
-          )
-          .toList(),
-      defaultSelectedStageId: json['defaultSelectedStageId'] as int,
+      stages: parseEachOrSkip(json['stages'], JobDetailStageStatusDto.fromJson),
+      defaultSelectedStageId: (json['defaultSelectedStageId'] as num?)?.toInt(),
     );
   }
 
   final List<JobDetailStageStatusDto> stages;
-  final int defaultSelectedStageId;
+  final int? defaultSelectedStageId;
 }
 
 class JobDetailStageStatusDto {

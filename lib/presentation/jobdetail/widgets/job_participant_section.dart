@@ -44,7 +44,7 @@ class JobParticipantSection extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '이 공고에 지원한 사람들이 자신의 전형 결과를 등록하고 있어요',
+            '이 공고에 지원한 사람들이 자신의 전형 결과를 등록하고 있어요.',
             style: AppTextStyles.captionMedium12.copyWith(
               color: AppColors.gray600,
             ),
@@ -55,7 +55,7 @@ class JobParticipantSection extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 _OverlappingAvatars(urls: profileImages.take(4).toList()),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 if (additionalCount > 0)
                   HapHapStatusChip(
                     text: '+$additionalCount',

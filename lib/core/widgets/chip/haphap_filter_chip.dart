@@ -30,16 +30,20 @@ class HapHapFilterChip extends StatelessWidget {
     required this.content,
     required this.onFilterClick,
     this.isFilterSelected = false,
+    this.selectedColor = AppColors.gray600,
   });
 
   final FilterChipContent content;
   final VoidCallback onFilterClick;
   final bool isFilterSelected;
 
+  /// 선택된 칩 배경색. 공고 상세의 전형 칩은 파란색(primary100).
+  final Color selectedColor;
+
   @override
   Widget build(BuildContext context) {
     final backgroundColor = isFilterSelected
-        ? AppColors.gray600
+        ? selectedColor
         : AppColors.gray100;
     final contentColor = isFilterSelected ? AppColors.white : AppColors.gray500;
     final textStyle = isFilterSelected

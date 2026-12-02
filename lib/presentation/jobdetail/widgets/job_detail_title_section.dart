@@ -36,34 +36,45 @@ class JobDetailTitleSection extends StatelessWidget {
               color: AppColors.gray800,
             ),
           ),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              for (final keyword in keywords) ...[
-                Text(
-                  keyword,
-                  style: AppTextStyles.bodySemiBold13.copyWith(
-                    color: AppColors.gray400,
+          if (keywords.isNotEmpty || statusText.trim().isNotEmpty)
+            const SizedBox(height: 8),
+          // 정보가 많거나 길면 다음 줄로 넘긴다(넘침 방지).
+          if (keywords.isNotEmpty || statusText.trim().isNotEmpty)
+            Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final keyword in keywords)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Text(
+                      keyword,
+                      style: AppTextStyles.bodySemiBold13.copyWith(
+                        color: AppColors.gray400,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
+                // 진행 예정 / [전형명] 진행 중 / 마감 — 파란 박스로 강조.
+                if (statusText.trim().isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary500,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      statusText,
+                      style: AppTextStyles.captionSemiBold12.copyWith(
+                        color: AppColors.gray100,
+                      ),
+                    ),
+                  ),
               ],
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.primary500,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  statusText,
-                  style: AppTextStyles.captionSemiBold12.copyWith(
-                    color: AppColors.gray100,
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
         ],
       ),
     );

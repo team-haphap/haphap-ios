@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/chip/haphap_filter_chip.dart';
 import '../../../data/model/detail/job_result_tab_model.dart';
 
@@ -30,6 +31,8 @@ class JobResultTabRow extends StatelessWidget {
               content: FilterChipTextContent(stages[index].stageName),
               isFilterSelected: index == selectedStage,
               onFilterClick: () => onStageClick(index),
+              // 디자인: 선택된 전형 칩은 파란색.
+              selectedColor: AppColors.primary100,
             ),
           ],
         ],

@@ -1,13 +1,13 @@
+import '../parse_each.dart';
+
 /// Android `JobDetailStageDto.kt`에 대응.
 class JobDetailStageListDto {
   const JobDetailStageListDto({required this.postingId, required this.stages});
 
   factory JobDetailStageListDto.fromJson(Map<String, dynamic> json) {
     return JobDetailStageListDto(
-      postingId: json['postingId'] as int,
-      stages: (json['stages'] as List)
-          .map((e) => JobDetailStageDto.fromJson(e as Map<String, dynamic>))
-          .toList(),
+      postingId: (json['postingId'] as num?)?.toInt() ?? 0,
+      stages: parseEachOrSkip(json['stages'], JobDetailStageDto.fromJson),
     );
   }
 

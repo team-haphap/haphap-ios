@@ -1,0 +1,279 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:haphap_ios/core/util/result.dart';
+import 'package:haphap_ios/data/mapper/detail/job_detail_mapper.dart';
+import 'package:haphap_ios/data/model/detail/job_detail_model.dart';
+import 'package:haphap_ios/data/model/detail/job_result_model.dart';
+import 'package:haphap_ios/data/model/detail/job_result_tab_model.dart';
+import 'package:haphap_ios/data/model/detail/job_step_list_model.dart';
+import 'package:haphap_ios/data/model/detail/job_step_model.dart';
+import 'package:haphap_ios/data/model/detail/job_title_model.dart';
+import 'package:haphap_ios/data/remote/dto/detail/job_detail_dto.dart';
+import 'package:haphap_ios/data/remote/dto/detail/job_detail_stage_statistic_dto.dart';
+import 'package:haphap_ios/data/remote/dto/detail/job_detail_stage_status_dto.dart';
+import 'package:haphap_ios/data/repository/api/detail/job_detail_repository.dart';
+import 'package:haphap_ios/data/repository/api/viewcount/view_count_repository.dart';
+import 'package:haphap_ios/presentation/jobdetail/job_detail_riverpod.dart';
+import 'package:haphap_ios/presentation/jobdetail/type/job_step_status.dart';
+import 'package:haphap_ios/presentation/jobdetail/widgets/job_detail_title_section.dart';
+
+const _tabs = [
+  JobResultTabModel(stageId: 26, stageName: '서류'),
+  JobResultTabModel(stageId: 27, stageName: '1차 면접'),
+  JobResultTabModel(stageId: 28, stageName: '2차 면접'),
+];
+
+class _Repo implements JobDetailRepository {
+  int detailCalls = 0;
+  int stageCalls = 0;
+  int? defaultStageId = 27;
+  final statistics = <int, List<Completer<Result<JobResultModel>>>>{};
+  final alarmCalls = <String>[];
+  Completer<Result<void>>? alarm;
+
+  @override
+  Future<Result<JobDetailModel>> getJobPostingDetail(int postingId) async {
+    detailCalls++;
+    return Ok(
+      JobDetailModel(
+        titleInfo: JobTitleModel(companyName: '카카오 $detailCalls'),
+        alarmEnabled: false,
+      ),
+    );
+  }
+
+  @override
+  Future<Result<List<JobResultTabModel>>> getJobPostingStages(
+    int postingId,
+  ) async {
+    stageCalls++;
+    return const Ok(_tabs);
+  }
+
+  @override
+  Future<Result<JobStepListModel>> getJobPostingStageStatuses(
+    int postingId,
+  ) async => Ok(
+    JobStepListModel(
+      steps: const [
+        JobStepModel(
+          stageId: 26,
+          number: 1,
+          stageName: '서류',
+          status: JobStepStatus.completed,
+        ),
+      ],
+      defaultSelectedStageId: defaultStageId,
+    ),
+  );
+
+  @override
+  Future<Result<JobResultModel>> getJobPostingStageStatistic(
+    int postingId,
+    int stageId,
+  ) {
+    final c = Completer<Result<JobResultModel>>();
+    statistics.putIfAbsent(stageId, () => []).add(c);
+    return c.future;
+  }
+
+  @override
+  Future<Result<void>> setJobPostingAlarm(int postingId) {
+    alarmCalls.add('set');
+    return (alarm = Completer()).future;
+  }
+
+  @override
+  Future<Result<void>> deleteJobPostingAlarm(int postingId) {
+    alarmCalls.add('delete');
+    return (alarm = Completer()).future;
+  }
+}
+
+class _Views implements ViewCountRepository {
+  @override
+  Future<Result<void>> patchRecordView(int postingId) async => const Ok(null);
+  @override
+  Future<Result<void>> patchViewCount(int postingId) async => const Ok(null);
+}
+
+Future<void> _settle() async {
+  for (var i = 0; i < 5; i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+
+void main() {
+  late _Repo repo;
+  late ProviderContainer c;
+
+  setUp(() {
+    repo = _Repo();
+    c = ProviderContainer(
+      overrides: [
+        jobDetailRepositoryProvider.overrideWithValue(repo),
+        viewCountRepositoryProvider.overrideWithValue(_Views()),
+      ],
+    );
+  });
+  void start() => c.listen(jobDetailProvider(7), (_, _) {});
+  tearDown(() => c.dispose());
+
+  test('처음엔 서버가 정한 현재 전형 칩이 선택되고 그 집계를 부른다', () async {
+    start();
+    await _settle();
+    expect(c.read(jobDetailProvider(7)).selectedTab, 1);
+    expect(repo.statistics.keys, [27]);
+  });
+
+  test('현재 전형이 없으면(시작 전) 첫 번째 전형', () async {
+    repo.defaultStageId = null;
+    start();
+    await _settle();
+    expect(c.read(jobDetailProvider(7)).selectedTab, 0);
+    expect(repo.statistics.keys, [26]);
+  });
+
+  test('칩을 빠르게 바꾸면 늦게 온 이전 칩 숫자는 버린다', () async {
+    start();
+    await _settle();
+    final n = c.read(jobDetailProvider(7).notifier);
+    n.updateSelectedTab(0);
+    n.updateSelectedTab(2);
+    repo.statistics[28]!.last.complete(const Ok(JobResultModel(passCount: 3)));
+    repo.statistics[26]!.last.complete(const Ok(JobResultModel(passCount: 9)));
+    await _settle();
+    final s = c.read(jobDetailProvider(7));
+    expect(s.selectedTab, 2);
+    expect(s.result.passCount, 3);
+  });
+
+  test('새로고침: 모든 정보를 다시 부르고, 고른 칩은 유지한다', () async {
+    start();
+    await _settle();
+    final n = c.read(jobDetailProvider(7).notifier);
+    n.updateSelectedTab(0);
+    final refresh = n.onRefreshClick();
+    n.onRefreshClick(); // 연타는 한 번만.
+    await _settle();
+    expect(repo.detailCalls, 2);
+    expect(repo.stageCalls, 2);
+    expect(c.read(jobDetailProvider(7)).selectedTab, 0);
+    expect(c.read(jobDetailProvider(7)).titleInfo.companyName, '카카오 2');
+    repo.statistics[26]!.last.complete(const Ok(JobResultModel()));
+    await refresh;
+  });
+
+  test('알림 버튼 연타는 한 번만 요청, 성공하면 상태가 바뀐다', () async {
+    start();
+    await _settle();
+    final n = c.read(jobDetailProvider(7).notifier);
+    n.onAlarmClick();
+    n.onAlarmClick();
+    expect(repo.alarmCalls, ['set']);
+    repo.alarm!.complete(const Ok(null));
+    await _settle();
+    expect(c.read(jobDetailProvider(7)).isAlarmActive, isTrue);
+    n.onAlarmClick();
+    expect(repo.alarmCalls, ['set', 'delete']);
+    repo.alarm!.complete(Err(Exception('offline')));
+    await _settle();
+    expect(c.read(jobDetailProvider(7)).isAlarmActive, isTrue);
+  });
+
+  group('서버 응답', () {
+    Map<String, dynamic> reg(int id, String at, [String r = 'PASS']) => {
+      'registrationId': id,
+      'stage': '서류',
+      'nickName': '익명의 캔디',
+      'registrationResult': r,
+      'feedCreatedAt': at,
+    };
+
+    test('실시간 제보: 오늘 것만, 최대 15개, 낯선 결과는 건너뜀', () {
+      final dto = JobDetailDto.fromJson({
+        'registrations': [
+          reg(1, '2026-12-02T12:21:59.9', 'WEIRD'),
+          for (var i = 2; i < 20; i++) reg(i, '2026-12-02T12:21:59.9'),
+          reg(99, '2026-12-01T23:59:00'),
+        ],
+      });
+      final reports = dto.toStepReportModels(now: DateTime(2026, 12, 2, 13));
+      expect(reports.length, 15);
+      expect(reports.first.id, 2);
+      expect(reports.first.time, '12:21'); // 초는 버림.
+      expect(
+        dto.toStepReportModels(now: DateTime(2026, 12, 3)).length,
+        0,
+      ); // 날짜가 바뀌면 소멸.
+    });
+
+    test('빈 값이 있어도 상세 화면이 깨지지 않는다', () {
+      final dto = JobDetailDto.fromJson({
+        'companyName': '카카오',
+        'postingTitle': null,
+        'location': null,
+        'summary': {
+          'registeredCount': 2,
+          'profileImages': [
+            {'userId': 1, 'profileImageUrl': null},
+            'broken',
+          ],
+        },
+        'registrations': null,
+      });
+      final model = dto.toModel();
+      expect(model.titleInfo.companyName, '카카오');
+      expect(model.titleInfo.keywords, isEmpty); // 있는 정보만.
+      expect(model.participant.profileImages, ['']);
+      expect(model.reports, isEmpty);
+      expect(model.alarmEnabled, isFalse);
+    });
+
+    test('전형 상태: 처음 선택 전형 없음(null)·모르는 상태 허용, 순서대로', () {
+      final dto = JobDetailStageStatusListDto.fromJson({
+        'stages': [
+          {'stageId': 2, 'orderIndex': 2, 'stageName': '면접', 'status': 'X'},
+          {
+            'stageId': 1,
+            'orderIndex': 1,
+            'stageName': '서류',
+            'status': 'IN_PROGRESS',
+          },
+        ],
+        'defaultSelectedStageId': null,
+      });
+      final model = dto.toJobStepListModel();
+      expect(model.defaultSelectedStageId, isNull);
+      expect(model.steps.map((e) => e.stageId), [1, 2]);
+      expect(model.steps.last.status, JobStepStatus.upcoming);
+      expect(
+        JobDetailStageStatisticDto.fromJson({'stageId': 1}).toModel().passCount,
+        0,
+      );
+    });
+  });
+
+  testWidgets('기업 정보가 길어도 넘치지 않고 다음 줄로', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: JobDetailTitleSection(
+              companyName: '카카오',
+              jobTitle: '아주 긴 공고명 아주 긴 공고명 아주 긴 공고명 아주 긴 공고명',
+              keywords: ['개발/데이터', '판교 오피스 아지트 본관', '신입·경력 무관'],
+              statusText: '레퍼런스체크(최종) 진행 중',
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('레퍼런스체크(최종) 진행 중'), findsOneWidget);
+  });
+}
