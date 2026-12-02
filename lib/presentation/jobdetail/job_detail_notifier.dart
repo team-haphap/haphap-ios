@@ -28,7 +28,17 @@ class JobDetailState {
     this.reports = const [],
     this.uiState = const JobDetailUiStateIdle(),
     this.sideEffect,
+    this.hasLoadedDetail = false,
+    this.resultStageId,
   });
+
+  /// 공고 정보를 한 번이라도 받았는지 — 받기 전에는 알림·등록 버튼을 막는다
+  /// (빈 화면에서 잘못된 알림 상태로 요청하지 않게).
+  final bool hasLoadedDetail;
+
+  /// [result]가 어느 전형의 집계인지. 선택한 칩과 다르면(불러오는 중·실패)
+  /// 숫자 대신 '-'를 보여준다.
+  final int? resultStageId;
 
   final JobTitleModel titleInfo;
   final String bannerImageUrl;
@@ -55,6 +65,9 @@ class JobDetailState {
     JobDetailUiState? uiState,
     JobDetailSideEffect? sideEffect,
     bool clearSideEffect = false,
+    bool? hasLoadedDetail,
+    int? resultStageId,
+    bool clearResultStageId = false,
   }) {
     return JobDetailState(
       titleInfo: titleInfo ?? this.titleInfo,
@@ -68,6 +81,10 @@ class JobDetailState {
       reports: reports ?? this.reports,
       uiState: uiState ?? this.uiState,
       sideEffect: clearSideEffect ? null : (sideEffect ?? this.sideEffect),
+      hasLoadedDetail: hasLoadedDetail ?? this.hasLoadedDetail,
+      resultStageId: clearResultStageId
+          ? null
+          : (resultStageId ?? this.resultStageId),
     );
   }
 }
@@ -105,6 +122,8 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
   }
 
   Future<void> _fetchJobPostingDetail() async {
+    // 이 요청이 나간 뒤 알림을 바꿨다면, 응답의 (이전) 알림 상태는 쓰지 않는다.
+    final alarmRevision = _alarmRevision;
     final result = await ref
         .read(jobDetailRepositoryProvider)
         .getJobPostingDetail(_postingId);
@@ -117,9 +136,12 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
           bannerImageUrl: value.bannerImageUrl,
           participant: value.participant,
           reports: value.reports,
-          // 알림 요청이 오가는 중이면 화면의 알림 상태를 덮어쓰지 않는다.
-          isAlarmActive: _alarmBusy ? null : value.alarmEnabled,
+          // 알림 요청이 오가는 중이거나 그 사이 바꿨다면 덮어쓰지 않는다.
+          isAlarmActive: _alarmBusy || alarmRevision != _alarmRevision
+              ? null
+              : value.alarmEnabled,
           uiState: const JobDetailUiStateSuccess(),
+          hasLoadedDetail: true,
         );
       case Err(:final error):
         // 이미 보이던 정보는 그대로 둔다(새로고침 실패).
@@ -153,6 +175,10 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
         var index = value.indexWhere((t) => t.stageId == wanted);
         if (index < 0) index = 0;
         state = state.copyWith(resultTabs: value, selectedTab: index);
+        if (value.isEmpty) {
+          _statisticRequest++; // 오는 중인 이전 집계는 버린다.
+          state = state.copyWith(clearResultStageId: true);
+        }
         // 집계는 따로 기다리지 않는다(느려도 다음 새로고침을 막지 않게).
         if (index < value.length) {
           _fetchJobPostingStageStatistic(value[index].stageId);
@@ -175,9 +201,13 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
 
     switch (result) {
       case Ok(:final value):
-        state = state.copyWith(result: value);
+        state = state.copyWith(result: value, resultStageId: stageId);
       case Err(:final error):
         debugPrint('전형별 집계 조회 실패: $error');
+        // 이전 전형의 숫자가 지금 칩 아래 남지 않게.
+        if (state.resultStageId != stageId) {
+          state = state.copyWith(clearResultStageId: true);
+        }
     }
   }
 
@@ -200,6 +230,7 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
   }
 
   void onRegisterClick() {
+    if (!state.hasLoadedDetail) return;
     state = state.copyWith(sideEffect: NavigateToRegister(_postingId));
   }
 
@@ -221,8 +252,11 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
   /// 알림 설정·해제 요청 중 — 연타해도 한 번만 보낸다.
   bool _alarmBusy = false;
 
+  /// 알림을 바꾼 횟수 — 바꾸기 전에 출발한 상세 응답이 되돌리지 않게.
+  int _alarmRevision = 0;
+
   Future<void> onAlarmClick() async {
-    if (_alarmBusy) return;
+    if (_alarmBusy || !state.hasLoadedDetail) return;
     _alarmBusy = true;
     try {
       final isAlarmActive = state.isAlarmActive;
@@ -233,6 +267,7 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
       if (_disposed) return;
       switch (result) {
         case Ok():
+          _alarmRevision++;
           state = state.copyWith(isAlarmActive: !isAlarmActive);
           // 화면설계서: 설정·해제할 때마다 토스트(3초).
           showHapHapToast(

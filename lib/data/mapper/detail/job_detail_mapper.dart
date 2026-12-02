@@ -114,7 +114,7 @@ extension JobDetailStageStatusListDtoMapper on JobDetailStageStatusListDto {
         steps.add(
           JobStepModel(
             stageId: dto.stageId,
-            number: dto.orderIndex,
+            number: steps.length + 1,
             stageName: dto.stageName,
             status: JobStepStatus.upcoming,
           ),
@@ -124,7 +124,8 @@ extension JobDetailStageStatusListDtoMapper on JobDetailStageStatusListDto {
       steps.add(
         JobStepModel(
           stageId: dto.stageId,
-          number: dto.orderIndex,
+          // 순번은 1부터 차례로(서버 순서 값이 비어 있어도 1~N).
+          number: steps.length + 1,
           stageName: dto.stageName,
           status: status,
         ),

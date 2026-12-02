@@ -47,13 +47,14 @@ class _JobStageStep extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          // 큰 글자 설정에서는 숫자에 맞춰 커진다.
           Container(
-            width: 23,
-            height: 23,
+            constraints: const BoxConstraints(minWidth: 23, minHeight: 23),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: style.circleColor,
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(1000),
             ),
             child: Text(
               '${step.number}',

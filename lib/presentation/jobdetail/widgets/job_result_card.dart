@@ -9,7 +9,9 @@ class JobResultCard extends StatelessWidget {
   const JobResultCard({super.key, required this.type, required this.count});
 
   final JobResultCardType type;
-  final int count;
+
+  /// null이면 아직 불러오지 못한 상태 — '-'로 보여준다.
+  final int? count;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +41,7 @@ class JobResultCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text(
-                  '$count',
+                  count == null ? '-' : '$count',
                   style: AppTextStyles.bodyBold18.copyWith(
                     color: AppColors.gray700,
                   ),

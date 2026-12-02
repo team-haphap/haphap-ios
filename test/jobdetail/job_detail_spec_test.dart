@@ -34,13 +34,19 @@ class _Repo implements JobDetailRepository {
   final alarmCalls = <String>[];
   Completer<Result<void>>? alarm;
 
+  Completer<void>? detailGate;
+  bool alarmEnabledOnServer = false;
+
   @override
   Future<Result<JobDetailModel>> getJobPostingDetail(int postingId) async {
     detailCalls++;
+    final enabled = alarmEnabledOnServer; // 요청 시점의 서버 값.
+    final gate = detailGate;
+    if (gate != null) await gate.future;
     return Ok(
       JobDetailModel(
         titleInfo: JobTitleModel(companyName: '카카오 $detailCalls'),
-        alarmEnabled: false,
+        alarmEnabled: enabled,
       ),
     );
   }
@@ -184,6 +190,49 @@ void main() {
     expect(c.read(jobDetailProvider(7)).isAlarmActive, isTrue);
   });
 
+  test('늦게 온 새로고침 응답이 방금 바꾼 알림 상태를 되돌리지 않는다', () async {
+    start();
+    await _settle();
+    final n = c.read(jobDetailProvider(7).notifier);
+    repo.detailGate = Completer();
+    n.onRefreshClick(); // 알림 꺼짐(false) 시점의 상세 요청.
+    await _settle();
+    n.onAlarmClick();
+    repo.alarm!.complete(const Ok(null));
+    await _settle();
+    expect(c.read(jobDetailProvider(7)).isAlarmActive, isTrue);
+    repo.detailGate!.complete();
+    await _settle();
+    expect(c.read(jobDetailProvider(7)).isAlarmActive, isTrue);
+  });
+
+  test('공고 정보를 받기 전에는 알림·등록이 동작하지 않는다', () async {
+    repo.detailGate = Completer();
+    start();
+    await _settle();
+    final n = c.read(jobDetailProvider(7).notifier);
+    n.onAlarmClick();
+    n.onRegisterClick();
+    expect(repo.alarmCalls, isEmpty);
+    expect(c.read(jobDetailProvider(7)).sideEffect, isNull);
+    repo.detailGate!.complete();
+    await _settle();
+    expect(c.read(jobDetailProvider(7)).hasLoadedDetail, isTrue);
+  });
+
+  test('칩을 바꾸면 새 집계가 올 때까지 이전 숫자를 쓰지 않는다(실패 포함)', () async {
+    start();
+    await _settle();
+    final n = c.read(jobDetailProvider(7).notifier);
+    repo.statistics[27]!.last.complete(const Ok(JobResultModel(passCount: 9)));
+    await _settle();
+    expect(c.read(jobDetailProvider(7)).resultStageId, 27);
+    n.updateSelectedTab(0);
+    repo.statistics[26]!.last.complete(Err(Exception('offline')));
+    await _settle();
+    expect(c.read(jobDetailProvider(7)).resultStageId, isNull);
+  });
+
   group('서버 응답', () {
     Map<String, dynamic> reg(int id, String at, [String r = 'PASS']) => {
       'registrationId': id,
@@ -249,6 +298,7 @@ void main() {
       final model = dto.toJobStepListModel();
       expect(model.defaultSelectedStageId, isNull);
       expect(model.steps.map((e) => e.stageId), [1, 2]);
+      expect(model.steps.map((e) => e.number), [1, 2]);
       expect(model.steps.last.status, JobStepStatus.upcoming);
       expect(
         JobDetailStageStatisticDto.fromJson({'stageId': 1}).toModel().passCount,

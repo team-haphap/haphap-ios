@@ -49,7 +49,7 @@ class JobParticipantSection extends StatelessWidget {
               color: AppColors.gray600,
             ),
           ),
-          if (profileImages.isNotEmpty) ...[
+          if (registeredCount > 0 && profileImages.isNotEmpty) ...[
             const SizedBox(height: 8),
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,

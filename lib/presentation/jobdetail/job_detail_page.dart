@@ -50,6 +50,12 @@ class JobDetailPage extends ConsumerWidget {
     });
 
     final reports = state.reports.take(_maxVisibleReports).toList();
+    // 지금 선택한 전형의 집계가 왔을 때만 숫자를 보여준다.
+    final selectedStageId = state.selectedTab < state.resultTabs.length
+        ? state.resultTabs[state.selectedTab].stageId
+        : null;
+    final resultReady =
+        selectedStageId != null && state.resultStageId == selectedStageId;
     final statusBarHeight = MediaQuery.of(context).padding.top;
 
     return Scaffold(
@@ -66,6 +72,7 @@ class JobDetailPage extends ConsumerWidget {
                 Navigator.of(context).pop();
               }
             },
+            // 공고 정보를 받기 전에는 막는다(notifier에서도 막음).
             onAlarmClick: notifier.onAlarmClick,
             onMoreClick: () {},
             isAlarmActive: state.isAlarmActive,
@@ -126,21 +133,21 @@ class JobDetailPage extends ConsumerWidget {
                     Expanded(
                       child: JobResultCard(
                         type: JobResultCardType.pass,
-                        count: state.result.passCount,
+                        count: resultReady ? state.result.passCount : null,
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: JobResultCard(
                         type: JobResultCardType.fail,
-                        count: state.result.failCount,
+                        count: resultReady ? state.result.failCount : null,
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: JobResultCard(
                         type: JobResultCardType.pending,
-                        count: state.result.pendingCount,
+                        count: resultReady ? state.result.pendingCount : null,
                       ),
                     ),
                   ],
@@ -167,7 +174,8 @@ class JobDetailPage extends ConsumerWidget {
                     result: report.result,
                     stage: report.stage,
                   ),
-              const SizedBox(height: 12),
+              // 맨 아래 제보 칩이 새로고침 버튼에 가리지 않게.
+              const SizedBox(height: 12 + 64),
             ],
           ),
           Positioned(
