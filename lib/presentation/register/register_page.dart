@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -8,7 +9,6 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/type/button_type.dart';
 import '../../core/widgets/button/haphap_basic_button.dart';
-import '../../core/widgets/haphap_nav_bar.dart' show AppNavTab;
 import '../../core/widgets/modal/haphap_dialog.dart';
 import '../../core/widgets/toast/haphap_toast_trigger.dart';
 import '../../core/widgets/toast/haphap_toast_visuals.dart';
@@ -21,6 +21,7 @@ import 'passcard/register_pass_card_page.dart';
 import 'register_notifier.dart';
 import 'register_riverpod.dart';
 import 'register_side_effect.dart';
+import 'register_ui_state.dart';
 import 'sections/register_confirm_section.dart';
 import 'sections/register_fifth_section.dart';
 import 'sections/register_first_section.dart';
@@ -69,43 +70,54 @@ class RegisterPage extends ConsumerWidget {
       }
     });
 
-    return Scaffold(
-      backgroundColor: AppColors.white,
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: IntrinsicHeight(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            child: ToastBottomInset(
-              child: HapHapBasicButton(
-                text: state.step.buttonText,
-                textStyle: AppTextStyles.bodyBold18,
-                colorType: HapHapButtonTypePrimary(
-                  enabled: state.isButtonEnabled,
+    // iOS 밀어서 뒤로 가기도 상단 뒤로 가기와 같게 — 첫 단계에서만 화면을
+    // 닫고, 그 외에는 이전 단계로(등록 요청 중에는 막음).
+    final canPopRoute =
+        state.step == RegisterStep.selectProcess &&
+        state.registerUiState is! RegisterUiStateLoading;
+    return PopScope(
+      canPop: canPopRoute,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) notifier.onBackClick();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.white,
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: IntrinsicHeight(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              child: ToastBottomInset(
+                child: HapHapBasicButton(
+                  text: state.step.buttonText,
+                  textStyle: AppTextStyles.bodyBold18,
+                  colorType: HapHapButtonTypePrimary(
+                    enabled: state.isButtonEnabled,
+                  ),
+                  onClick: notifier.onNextClick,
                 ),
-                onClick: notifier.onNextClick,
               ),
             ),
           ),
         ),
-      ),
-      // 공고 상세 위에 따로 띄울 때도 상단바가 노치 아래로 내려가도록 한다
-      // (탭 안에서는 NavigationPage의 SafeArea가 이미 처리해 영향 없음).
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            if (state.step.isTopBarVisible)
-              RegisterTopBar(
-                onBackClick: () => _onTopBarBackClick(context, ref, notifier),
-              ),
-            if (state.step.progress case final progress?)
-              RegisterProgressBar(
-                progress: progress,
-                totalSteps: RegisterStep.progressStepCount,
-              ),
-            Expanded(child: _buildStep(context, state, notifier)),
-          ],
+        // 공고 상세 위에 따로 띄울 때도 상단바가 노치 아래로 내려가도록 한다
+        // (탭 안에서는 NavigationPage의 SafeArea가 이미 처리해 영향 없음).
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              if (state.step.isTopBarVisible)
+                RegisterTopBar(
+                  onBackClick: () => _onTopBarBackClick(context, ref, notifier),
+                ),
+              if (state.step.progress case final progress?)
+                RegisterProgressBar(
+                  progress: progress,
+                  totalSteps: RegisterStep.progressStepCount,
+                ),
+              Expanded(child: _buildStep(context, state, notifier)),
+            ],
+          ),
         ),
       ),
     );
@@ -140,7 +152,7 @@ class RegisterPage extends ConsumerWidget {
       ),
       RegisterStep.passProof => RegisterPassProofSection(
         images: state.proofImages,
-        validCount: state.validProofImageCount,
+        validCount: state.uploadedProofImageCount,
         onAddImageClick: notifier.onAddImageClick,
         onRemoveImage: notifier.onRemoveImage,
       ),
@@ -150,7 +162,7 @@ class RegisterPage extends ConsumerWidget {
         selectedResult: state.selectedResult,
         contactDate: state.registerInfo.contactedDate,
         contactTime: state.registerInfo.contactedTime,
-        proofImagePaths: [for (final e in state.uploadedProofImages) e.path],
+        proofImagePaths: [for (final e in state.confirmedProofImages) e.path],
         isAlarmAgreed: state.registerInfo.alarmEnabled,
         onAlarmAgreeToggled: notifier.onAlarmAgreeToggled,
         isTermAgreed: state.registerInfo.anonymous,
@@ -198,7 +210,7 @@ class RegisterPage extends ConsumerWidget {
     if (navigator.canPop()) {
       navigator.pop();
     } else {
-      ref.read(navigationProvider.notifier).setTab(AppNavTab.home);
+      ref.read(navigationProvider.notifier).leaveRegisterTab();
     }
   }
 
@@ -209,9 +221,9 @@ class RegisterPage extends ConsumerWidget {
   ) {
     switch (effect) {
       case NavigateToHome():
-        // Android는 백스택을 비우고 홈으로 간다.
+        // 탭에서 들어왔으면 들어오기 전 탭으로 돌아간다(화면설계서 STEP6).
         Navigator.of(context).popUntil((route) => route.isFirst);
-        ref.read(navigationProvider.notifier).setTab(AppNavTab.home);
+        ref.read(navigationProvider.notifier).leaveRegisterTab();
       case NavigateToJobDetail(:final jobId):
         // Android `popUpTo<JobDetail> { inclusive = true }` — 등록 화면과 이전
         // 상세를 닫고 새 상세로 바꾼다.
@@ -272,12 +284,23 @@ class RegisterPage extends ConsumerWidget {
       } else {
         files = await picker.pickMultiImage(limit: maxCount);
       }
-    } catch (_) {
+    } on PlatformException catch (e) {
+      final denied = e.code.contains('access_denied');
       showHapHapToast(
         HapHapToastVisuals(
-          message: source == ImageSource.camera
+          message: !denied
+              ? '이미지를 불러오지 못했어요. 다시 시도해주세요.'
+              : source == ImageSource.camera
               ? '카메라 접근 권한이 필요해요. 설정에서 허용해주세요.'
               : '사진 접근 권한이 필요해요. 설정에서 허용해주세요.',
+          isAlarm: false,
+        ),
+      );
+      return;
+    } catch (_) {
+      showHapHapToast(
+        const HapHapToastVisuals(
+          message: '이미지를 불러오지 못했어요. 다시 시도해주세요.',
           isAlarm: false,
         ),
       );

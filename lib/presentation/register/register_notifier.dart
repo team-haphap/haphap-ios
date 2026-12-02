@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/util/result.dart';
@@ -33,6 +34,7 @@ class RegisterState {
     this.selectedResult,
     this.isChangeModalVisible = false,
     this.proofImages = const [],
+    this.confirmedProofImages = const [],
     this.registerUiState = const RegisterUiStateIdle(),
     this.registrationResult,
     this.sideEffect,
@@ -53,23 +55,25 @@ class RegisterState {
   /// 합격 인증 이미지 목록(실패 항목 포함, 최대 3개).
   final List<RegisterProofImageModel> proofImages;
 
+  /// STEP 4 → 5로 넘어갈 때 고정한 업로드 완료 이미지(미리보기·등록 요청용).
+  /// 확인 화면에 있는 동안 늦게 끝난 업로드가 내용을 바꾸지 않게 한다.
+  final List<RegisterProofImageModel> confirmedProofImages;
+
   final RegisterUiState registerUiState;
   final RegistrationModel? registrationResult;
 
   /// 한 번 소비되면 지워지는 내비게이션 이벤트. [RegisterSideEffect] 참고.
   final RegisterSideEffect? sideEffect;
 
-  /// 형식·용량을 통과한 이미지 수(제목의 n/3). 업로드 중인 것도 센다.
-  int get validProofImageCount => proofImages.where((e) => e.isValid).length;
-
-  int get remainingProofImageCount => maxProofImageCount - validProofImageCount;
-
-  /// 업로드까지 끝나 등록에 쓸 이미지(STEP 5 미리보기에도 쓴다).
+  /// 업로드까지 끝난 정상 이미지.
   List<RegisterProofImageModel> get uploadedProofImages =>
       proofImages.where((e) => e.isUploaded).toList();
 
-  bool get _isUploadingProofImage =>
-      proofImages.any((e) => e.isValid && e.imageId == null);
+  /// 제목 (n/3)의 n — 정상 첨부(업로드 완료)된 이미지만 센다.
+  int get uploadedProofImageCount => uploadedProofImages.length;
+
+  /// 목록은 정상·실패를 합쳐 3개까지 — 3개면 정상이 적어도 더 못 넣는다.
+  int get remainingProofImageCount => maxProofImageCount - proofImages.length;
 
   bool get isContactDateTimeValid => isContactDateTimeNotFuture(
     registerInfo.contactedDate,
@@ -82,9 +86,8 @@ class RegisterState {
     RegisterStep.result => selectedResult != null,
     RegisterStep.contact =>
       isContactDateTimeValid && registerInfo.contactedMethod.isNotEmpty,
-    // 업로드가 끝난 이미지가 1장 이상이고, 올리는 중인 이미지가 없을 때.
-    RegisterStep.passProof =>
-      uploadedProofImages.isNotEmpty && !_isUploadingProofImage,
+    // 정상 첨부(업로드 완료) 이미지가 1장 이상이면 바로 활성.
+    RegisterStep.passProof => uploadedProofImageCount > 0,
     RegisterStep.confirm =>
       registerInfo.anonymous && registerUiState is! RegisterUiStateLoading,
     RegisterStep.complete => true,
@@ -102,6 +105,7 @@ class RegisterState {
     bool clearSelectedResult = false,
     bool? isChangeModalVisible,
     List<RegisterProofImageModel>? proofImages,
+    List<RegisterProofImageModel>? confirmedProofImages,
     RegisterUiState? registerUiState,
     RegistrationModel? registrationResult,
     RegisterSideEffect? sideEffect,
@@ -120,6 +124,7 @@ class RegisterState {
           : (selectedResult ?? this.selectedResult),
       isChangeModalVisible: isChangeModalVisible ?? this.isChangeModalVisible,
       proofImages: proofImages ?? this.proofImages,
+      confirmedProofImages: confirmedProofImages ?? this.confirmedProofImages,
       registerUiState: registerUiState ?? this.registerUiState,
       registrationResult: registrationResult ?? this.registrationResult,
       sideEffect: clearSideEffect ? null : (sideEffect ?? this.sideEffect),
@@ -151,6 +156,10 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
 
   bool _disposed = false;
   bool _checking = false;
+
+  /// 결과 확인 요청이 보낸 뒤에도 유효한지 판별하는 번호. 뒤로 가기·선택
+  /// 변경마다 올려서, 같은 값으로 돌아왔어도 이전 응답은 버린다.
+  int _checkToken = 0;
 
   @override
   RegisterState build(int? arg) {
@@ -186,6 +195,12 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
   /// 상단 뒤로 가기. 첫 단계면 false를 돌려 화면이 닫히게 한다.
   bool onBackClick() {
     if (state.registerUiState is RegisterUiStateLoading) return true;
+    // 등록이 끝난 뒤에는 확인 화면으로 돌아가지 않고 완료와 똑같이 나간다.
+    if (state.step == RegisterStep.complete) {
+      onFinishClick();
+      return true;
+    }
+    _checkToken++;
     final previous = state.step.previous(state.selectedResult);
     if (previous == null) return false;
     state = state.copyWith(step: previous, isChangeModalVisible: false);
@@ -196,7 +211,12 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
     if (state.step != from) return;
     final next = state.step.next(state.selectedResult);
     if (next == null) return;
-    state = state.copyWith(step: next);
+    state = state.copyWith(
+      step: next,
+      confirmedProofImages: next == RegisterStep.confirm
+          ? state.uploadedProofImages
+          : null,
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -229,6 +249,7 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
   }
 
   void onAnnounceSelected(RegisterDropDownItemModel item) {
+    _checkToken++;
     if (state.selectedAnnounce?.id == item.id &&
         state.processListUiState is RegisterUiStateSuccess) {
       return;
@@ -265,6 +286,7 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
 
   void onProcessSelected(int id) {
     if (state.registerInfo.stageId == id) return;
+    _checkToken++;
     // 전형이 바뀌어도 결과·날짜·이미지 등은 처음부터.
     state = state.copyWith(
       registerInfo: RegisterModel(
@@ -280,6 +302,7 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
   // STEP 2: 결과
 
   void onResultSelected(PassResultStatusButton result) {
+    _checkToken++;
     state = state.copyWith(
       selectedResult: result,
       registerInfo: result == PassResultStatusButton.dontKnow
@@ -303,6 +326,7 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
     if (requested == null || postingId == null || stageId == null) return;
 
     _checking = true;
+    final token = ++_checkToken;
     final checkResult = await ref
         .read(registerRepositoryProvider)
         .postCheckRegistration(
@@ -315,7 +339,8 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
 
     // 응답을 기다리는 동안 화면·선택이 바뀌었으면 무시한다.
     final current = state;
-    if (current.step != RegisterStep.result ||
+    if (token != _checkToken ||
+        current.step != RegisterStep.result ||
         current.selectedResult != requested ||
         current.registerInfo.postingId != postingId ||
         current.registerInfo.stageId != stageId) {
@@ -415,19 +440,10 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
     if (accepted.isEmpty) return;
 
     final newImages = accepted.map(toProofImage).toList();
-    var images = [...state.proofImages, ...newImages];
-    // 목록은 최대 3개 — 넘치면 오래된 실패 항목부터 뺀다.
-    while (images.length > maxProofImageCount) {
-      final failedIndex = images.indexWhere((e) => !e.isValid);
-      if (failedIndex < 0) break;
-      images = [...images]..removeAt(failedIndex);
-    }
-    state = state.copyWith(proofImages: images);
+    state = state.copyWith(proofImages: [...state.proofImages, ...newImages]);
 
     for (final image in newImages) {
-      if (image.isValid && images.any((e) => e.path == image.path)) {
-        _uploadProofImage(image);
-      }
+      if (image.isValid) _uploadProofImage(image);
     }
   }
 
@@ -440,7 +456,7 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
       image.path,
       (e) => switch (result) {
         Ok(:final value) => e.copyWith(imageId: value),
-        Err() => e.copyWith(error: RegisterProofImageErrorType.loadFailed),
+        Err(:final error) => e.copyWith(error: _uploadErrorType(error)),
       },
     );
   }
@@ -462,8 +478,8 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
     final images = state.proofImages;
     final index = images.indexWhere((e) => e.path == path);
     if (index < 0) return;
-    final target = images[index];
-    if (target.isValid && state.validProofImageCount == 1) {
+    // 목록에는 정상·실패와 관계없이 최소 1개를 남긴다.
+    if (images.length == 1) {
       _toast('다른 이미지를 추가한 후 삭제해주세요.');
       return;
     }
@@ -491,7 +507,7 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
     if (selected == null) return;
     final isPass = selected == PassResultStatusButton.pass;
     final imageIds = isPass
-        ? state.uploadedProofImages.map((e) => e.imageId!).toList()
+        ? state.confirmedProofImages.map((e) => e.imageId!).toList()
         : const <int>[];
     if (isPass && imageIds.isEmpty) return;
 
@@ -515,11 +531,36 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
         );
         _moveToNextStep(from: RegisterStep.confirm);
       case Err(:final error):
-        // 입력값은 그대로 두고 STEP 5에 머문다.
+        final code = _errorCode(error);
         state = state.copyWith(
           registerUiState: RegisterUiStateFailure(error.toString()),
         );
-        _toast(_errorToastMessage);
+        if (code != null && _imageErrorCodes.contains(code)) {
+          // 서버가 이미지를 쓸 수 없다고 하면(24시간 지나 삭제 등) 같은 id로
+          // 다시 보내도 계속 실패하므로, 실패 표시 후 합격 인증으로 돌려보낸다.
+          final dead = {for (final e in state.confirmedProofImages) e.path};
+          state = state.copyWith(
+            step: RegisterStep.passProof,
+            confirmedProofImages: const [],
+            proofImages: [
+              for (final e in state.proofImages)
+                dead.contains(e.path)
+                    ? RegisterProofImageModel(
+                        path: e.path,
+                        fileName: e.fileName,
+                        sizeText: e.sizeText,
+                        error: RegisterProofImageErrorType.loadFailed,
+                      )
+                    : e,
+            ],
+          );
+          _toast('합격 인증 이미지를 다시 첨부해주세요.');
+        } else if (code == 'DUPLICATE_REGISTRATION') {
+          _toast('이미 등록한 결과입니다', isAlarm: true);
+        } else {
+          // 입력값은 그대로 두고 STEP 5에 머문다.
+          _toast(_errorToastMessage);
+        }
     }
   }
 
@@ -540,4 +581,25 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
   void consumeSideEffect() {
     state = state.copyWith(clearSideEffect: true);
   }
+}
+
+const _imageErrorCodes = {
+  'IMAGE_NOT_FOUND',
+  'IMAGE_NOT_OWNED',
+  'IMAGE_ALREADY_ATTACHED',
+  'IMAGE_COUNT_INVALID',
+};
+
+String? _errorCode(Object error) {
+  if (error is! DioException) return null;
+  final data = error.response?.data;
+  if (data is Map && data['code'] is String) return data['code'] as String;
+  return null;
+}
+
+RegisterProofImageErrorType _uploadErrorType(Object error) {
+  if (error is DioException && error.response?.statusCode == 413) {
+    return RegisterProofImageErrorType.sizeExceeded;
+  }
+  return RegisterProofImageErrorType.loadFailed;
 }

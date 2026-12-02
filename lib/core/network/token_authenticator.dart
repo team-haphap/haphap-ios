@@ -117,6 +117,9 @@ class TokenAuthenticator extends QueuedInterceptor {
     ErrorInterceptorHandler handler,
   ) async {
     request.headers[_authorization] = '$_bearerPrefix $accessToken';
+    // multipart 본문은 한 번 보내면 다시 못 쓰므로 새로 만든다(합격 인증 업로드).
+    final data = request.data;
+    if (data is FormData) request.data = data.clone();
     request.extra[_retryCountKey] =
         (request.extra[_retryCountKey] as int? ?? 0) + 1;
     try {
