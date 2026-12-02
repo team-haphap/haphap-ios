@@ -83,6 +83,8 @@ class _MyApplicationPageState extends ConsumerState<MyApplicationPage>
 
   Widget _buildBody(MyApplicationState state) {
     if (state.isError) return const HapHapErrorView(topPadding: 60);
+    // 새 조건의 목록을 받는 동안에는 이전 조건의 공고를 보여주지 않는다.
+    if (!state.isListReady) return const SizedBox.shrink();
     if (state.isEmpty) {
       return Column(
         children: [

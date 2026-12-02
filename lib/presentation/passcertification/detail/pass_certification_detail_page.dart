@@ -127,7 +127,7 @@ class PassCertificationDetailPage extends ConsumerWidget {
                     colorType: HapHapButtonTypePrimary(
                       enabled: state.isResubmitMode
                           ? state.isResubmitEnabled
-                          : state.isLoaded && !state.isError,
+                          : notifier.canStartResubmit,
                     ),
                     onClick: state.isResubmitMode
                         ? notifier.onResubmitClick

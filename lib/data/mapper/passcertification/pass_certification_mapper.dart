@@ -29,5 +29,6 @@ extension VerificationItemResponseDtoMapper on VerificationItemResponseDto {
     submittedDate: submittedAt?.toDotDate(trailingDot: true) ?? '',
     rejectReason: rejectReason ?? '',
     imageUrls: submittedImageUrls,
+    isResubmittable: status == 'REJECTED' && resubmittable,
   );
 }

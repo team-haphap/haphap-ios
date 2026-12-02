@@ -38,17 +38,22 @@ class ScrapListState {
 
 /// Android `ScrapListViewModel.kt`에 대응. 화면설계서 정책:
 /// - 찜 해제해도 지금 목록에는 남겨 두고, 화면에 다시 들어올 때 갱신
-/// - 찜 버튼 상태는 누르자마자 바뀌고, 여러 번 누르면 마지막 요청 기준
+/// - 찜 버튼 상태는 누르자마자 바뀌고, 여러 번 누르면 마지막 선택 기준
 /// - 실패하면 요청 전 상태로 되돌리고 토스트는 없음
+///
+/// 서버 순서가 뒤바뀌지 않도록 공고별 요청은 하나씩 보내고, 진행 중에 더
+/// 누르면 마지막 선택만 이어서 반영한다.
 class ScrapListNotifier extends AutoDisposeNotifier<ScrapListState> {
   var _loadRequest = 0;
 
-  /// 공고별 마지막 요청 번호 — 늦게 온 옛 응답은 버린다.
-  final _latestToggle = <int, int>{};
-  var _toggleSeq = 0;
+  /// 사용자가 마지막으로 고른 찜 상태.
+  final _desired = <int, bool>{};
 
   /// 서버가 마지막으로 확인해 준 찜 상태(실패 시 되돌릴 값).
   final _confirmed = <int, bool>{};
+
+  /// 요청을 보내는 중인 공고.
+  final _syncing = <int>{};
   var _disposed = false;
 
   @override
@@ -65,12 +70,20 @@ class ScrapListNotifier extends AutoDisposeNotifier<ScrapListState> {
 
     switch (result) {
       case Ok(:final value):
-        _latestToggle.clear();
-        _confirmed
-          ..clear()
-          ..addEntries(value.map((e) => MapEntry(e.postingId, true)));
+        for (final scrap in value) {
+          if (!_syncing.contains(scrap.postingId)) {
+            _confirmed[scrap.postingId] = true;
+            _desired.remove(scrap.postingId);
+          }
+        }
         state = state.copyWith(
-          scrapList: value,
+          // 반영 중인 공고는 사용자가 고른 상태를 그대로 보여준다.
+          scrapList: [
+            for (final scrap in value)
+              _syncing.contains(scrap.postingId)
+                  ? scrap.copyWith(isScrapped: _desired[scrap.postingId])
+                  : scrap,
+          ],
           isLoaded: true,
           isError: false,
         );
@@ -86,29 +99,54 @@ class ScrapListNotifier extends AutoDisposeNotifier<ScrapListState> {
   Future<void> onScrapClick(int postingId) async {
     final index = state.scrapList.indexWhere((e) => e.postingId == postingId);
     if (index < 0) return;
-    final want = !state.scrapList[index].isScrapped;
-    final seq = ++_toggleSeq;
-    _latestToggle[postingId] = seq;
-    _setScrapped(postingId, want);
+    final current = state.scrapList[index].isScrapped;
+    _confirmed.putIfAbsent(postingId, () => current);
+    _desired[postingId] = !current;
+    _setScrapped(postingId, !current);
+    if (_syncing.contains(postingId)) return;
 
+    _syncing.add(postingId);
+    try {
+      await _sync(postingId);
+    } finally {
+      _syncing.remove(postingId);
+    }
+  }
+
+  Future<void> _sync(int postingId) async {
     final repository = ref.read(scrapRepositoryProvider);
-    final result = want
-        ? await repository.postScrap(postingId)
-        : await repository.deleteScrap(postingId);
-    if (_disposed || _latestToggle[postingId] != seq) return;
+    while (!_disposed && _desired[postingId] != _confirmed[postingId]) {
+      final want = _desired[postingId]!;
+      final result = want
+          ? await repository.postScrap(postingId)
+          : await repository.deleteScrap(postingId);
+      if (_disposed) return;
 
-    switch (result) {
-      case Ok(:final value):
-        _confirmed[postingId] = value;
-        _setScrapped(postingId, value);
-        showHapHapToast(
-          HapHapToastVisuals(
-            message: value ? scrapAddedMessage : scrapRemovedMessage,
-            isAlarm: false,
-          ),
-        );
-      case Err():
-        _setScrapped(postingId, _confirmed[postingId] ?? !want);
+      switch (result) {
+        case Ok(:final value):
+          _confirmed[postingId] = value;
+          // 그 사이 다시 눌렀으면 이어서 반영하고, 토스트는 마지막에만.
+          if (_desired[postingId] == value) {
+            _setScrapped(postingId, value);
+            showHapHapToast(
+              HapHapToastVisuals(
+                message: value ? scrapAddedMessage : scrapRemovedMessage,
+                isAlarm: false,
+              ),
+            );
+          } else if (_desired[postingId] != want) {
+            continue;
+          } else {
+            // 서버가 다른 상태를 돌려주면 서버 기준으로 맞춘다.
+            _desired[postingId] = value;
+            _setScrapped(postingId, value);
+          }
+        case Err():
+          final confirmed = _confirmed[postingId] ?? !want;
+          _desired[postingId] = confirmed;
+          _setScrapped(postingId, confirmed);
+          return;
+      }
     }
   }
 

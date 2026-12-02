@@ -11,6 +11,7 @@ import '../../../core/extensions/no_ripple_clickable.dart';
 import '../../../core/image/image_picking.dart';
 import '../../../core/type/button_type.dart';
 import '../../../core/widgets/button/haphap_basic_button.dart';
+import '../../../core/widgets/error/haphap_error_view.dart';
 import '../../../core/widgets/image/url_image.dart';
 import '../../../core/widgets/toast/toast_bottom_inset.dart';
 import '../../../core/widgets/topbar/haphap_text_top_bar.dart';
@@ -34,6 +35,17 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   void initState() {
     super.initState();
     _focusNode.addListener(() => setState(() {}));
+    // 한글 조합 중인지까지 함께 넘긴다(조합 중인 자음·모음은 오류가 아님).
+    _controller.addListener(() {
+      final value = _controller.value;
+      ref
+          .read(profileProvider.notifier)
+          .onNicknameChanged(
+            value.text,
+            isComposing:
+                value.composing.isValid && !value.composing.isCollapsed,
+          );
+    });
     ref.read(profileProvider.notifier).onNicknameLoaded = (nickname) {
       if (!mounted) return;
       _controller.value = TextEditingValue(
@@ -77,32 +89,35 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 text: '프로필 수정',
                 onBackClick: () => Navigator.of(context).maybePop(),
               ),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: 51),
-                      Center(
-                        child: _ProfileImage(
-                          imageUrl: state.profileImageUrl,
-                          localPath: state.selectedImage?.path,
-                          onClick: _pickImage,
+              if (state.isProfileError)
+                const Expanded(child: HapHapErrorView(topPadding: 100))
+              else
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 51),
+                        Center(
+                          child: _ProfileImage(
+                            imageUrl: state.profileImageUrl,
+                            localPath: state.selectedImage?.path,
+                            onClick: _pickImage,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      _NicknameSection(
-                        controller: _controller,
-                        focusNode: _focusNode,
-                        status: state.nicknameStatus,
-                        nickname: state.nickname,
-                        onChanged: notifier.onNicknameChanged,
-                        onTooLong: notifier.onNicknameTooLong,
-                      ),
-                    ],
+                        const SizedBox(height: 12),
+                        _NicknameSection(
+                          controller: _controller,
+                          focusNode: _focusNode,
+                          status: state.nicknameStatus,
+                          nickname: state.nickname,
+                          enabled: state.isProfileLoaded,
+                          onTooLong: notifier.onNicknameTooLong,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   20,
@@ -218,7 +233,7 @@ class _NicknameSection extends StatelessWidget {
     required this.focusNode,
     required this.status,
     required this.nickname,
-    required this.onChanged,
+    required this.enabled,
     required this.onTooLong,
   });
 
@@ -226,7 +241,7 @@ class _NicknameSection extends StatelessWidget {
   final FocusNode focusNode;
   final ProfileNicknameStatus status;
   final String nickname;
-  final ValueChanged<String> onChanged;
+  final bool enabled;
   final VoidCallback onTooLong;
 
   @override
@@ -270,7 +285,7 @@ class _NicknameSection extends StatelessWidget {
             child: TextField(
               controller: controller,
               focusNode: focusNode,
-              onChanged: onChanged,
+              enabled: enabled,
               inputFormatters: [_MaxCharactersFormatter(onTooLong)],
               maxLines: 1,
               style: AppTextStyles.bodyMedium14.copyWith(

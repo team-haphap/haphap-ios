@@ -140,6 +140,41 @@ void main() {
       expect(s.queryFilter, MyApplicationFilter.closed);
     });
 
+    test('필터를 바꾸면 새 목록이 올 때까지 이전 목록을 숨긴다', () async {
+      final repo = FakeMyPageRepository();
+      final c = ProviderContainer(
+        overrides: [myPageRepositoryProvider.overrideWithValue(repo)],
+      );
+      addTearDown(c.dispose);
+      c.listen(myApplicationProvider, (_, _) {});
+      await _flush();
+      repo.applicationGates[0].complete(
+        const Ok(
+          MyApplicationListModel(
+            inProgressCount: 1,
+            closedCount: 1,
+            applicationList: [],
+          ),
+        ),
+      );
+      await _flush();
+      expect(c.read(myApplicationProvider).isListReady, isTrue);
+      c.read(myApplicationProvider.notifier).onFilterClick(closed);
+      expect(c.read(myApplicationProvider).isListReady, isFalse);
+      await _flush();
+      repo.applicationGates[1].complete(
+        const Ok(
+          MyApplicationListModel(
+            inProgressCount: 1,
+            closedCount: 1,
+            applicationList: [],
+          ),
+        ),
+      );
+      await _flush();
+      expect(c.read(myApplicationProvider).isListReady, isTrue);
+    });
+
     test('늦게 온 이전 조건의 응답은 버린다', () async {
       final repo = FakeMyPageRepository();
       final c = ProviderContainer(
@@ -213,7 +248,7 @@ void main() {
       notifier().onNicknameTooLong();
       expect(state().nicknameStatus.message, '5자 이내로 입력해주세요.');
       // 조합 중인 자음은 오류가 아니지만 저장은 막힌다.
-      notifier().onNicknameChanged('김합ㅎ');
+      notifier().onNicknameChanged('김합ㅎ', isComposing: true);
       expect(state().nicknameStatus, ProfileNicknameStatus.normal);
       expect(state().isSaveEnabled, isFalse);
     });
@@ -247,6 +282,24 @@ void main() {
       );
       await _flush();
       expect(state().nicknameStatus, ProfileNicknameStatus.normal);
+    });
+
+    test('가나→다라→가나로 돌아와도 첫 번째 확인 결과는 버린다', () async {
+      notifier().onNicknameChanged('판다');
+      await Future<void>.delayed(const Duration(milliseconds: 550));
+      final first = repo.validations['판다']!;
+      notifier().onNicknameChanged('조르디');
+      notifier().onNicknameChanged('판다');
+      first.complete(const Ok(NicknameValidationResult.available));
+      await _flush();
+      expect(state().isSaveEnabled, isFalse);
+    });
+
+    test('조합이 끝난 자음만 있는 닉네임은 금지 문자 문구', () {
+      notifier().onNicknameChanged('ㄱㄴ', isComposing: true);
+      expect(state().nicknameStatus, ProfileNicknameStatus.normal);
+      notifier().onNicknameChanged('ㄱㄴ');
+      expect(state().nicknameStatus, ProfileNicknameStatus.invalidCharacter);
     });
 
     test('사진만 바꿔도 저장 가능, 저장 성공 후 다시 비활성', () async {
@@ -305,6 +358,19 @@ void main() {
     });
   });
 
+  test('프로필을 받아 오기 전에는 입력이 반영되지 않는다', () async {
+    final repo = FakeMyPageRepository();
+    final c = ProviderContainer(
+      overrides: [myPageRepositoryProvider.overrideWithValue(repo)],
+    );
+    addTearDown(c.dispose);
+    c.listen(profileProvider, (_, _) {});
+    c.read(profileProvider.notifier).onNicknameChanged('판다');
+    expect(c.read(profileProvider).nickname, '');
+    await _flush();
+    expect(c.read(profileProvider).nickname, '김합합');
+  });
+
   group('찜한 공고', () {
     late FakeScrapRepository repo;
     late ProviderContainer c;
@@ -336,14 +402,29 @@ void main() {
       expect(scrapped(), isTrue);
     });
 
-    test('연타하면 마지막 요청 기준', () async {
+    test('연타하면 요청은 하나씩, 마지막 선택만 서버에 반영', () async {
       final n = c.read(scrapListProvider.notifier);
       unawaited(n.onScrapClick(1)); // 해제
       unawaited(n.onScrapClick(1)); // 다시 찜
-      expect(repo.requests.map((r) => r.post), [false, true]);
-      repo.requests[1].gate.complete(const Ok(true));
+      unawaited(n.onScrapClick(1)); // 다시 해제
+      expect(scrapped(), isFalse);
+      expect(repo.requests, hasLength(1)); // 첫 요청이 끝날 때까지 기다림
+      repo.requests[0].gate.complete(const Ok(false));
       await _flush();
-      repo.requests[0].gate.complete(const Ok(false)); // 늦게 온 옛 응답
+      // 마지막 선택(해제)이 이미 서버와 같으므로 더 보내지 않는다.
+      expect(repo.requests, hasLength(1));
+      expect(scrapped(), isFalse);
+    });
+
+    test('진행 중 다시 누르면 끝난 뒤 이어서 보낸다', () async {
+      final n = c.read(scrapListProvider.notifier);
+      unawaited(n.onScrapClick(1)); // 해제
+      unawaited(n.onScrapClick(1)); // 다시 찜
+      repo.requests[0].gate.complete(const Ok(false));
+      await _flush();
+      expect(repo.requests.map((r) => r.post), [false, true]);
+      expect(scrapped(), isTrue);
+      repo.requests[1].gate.complete(const Ok(true));
       await _flush();
       expect(scrapped(), isTrue);
     });
@@ -404,6 +485,20 @@ void main() {
       await _flush();
       expect(state().isSubmitted, isFalse);
       expect(state().isResubmitEnabled, isTrue);
+    });
+
+    test('지운 사진의 늦은 업로드 결과는 새로 넣은 사진에 영향 없음', () async {
+      final n = c.read(provider.notifier);
+      n.onImagesPicked([picked('a.jpg')]);
+      final old = uploadRepo.uploads['/a.jpg']!;
+      n.onDeleteImageClick('/a.jpg');
+      n.onImagesPicked([picked('a.jpg')]);
+      uploadRepo.uploads['/a.jpg']!.complete(const Ok(9));
+      await _flush();
+      old.complete(Err(Exception('x')));
+      await _flush();
+      expect(state().newImages.single.imageId, 9);
+      expect(state().newImages.single.isValid, isTrue);
     });
 
     test('이미지 id를 못 쓴다는 오류면 다시 올린다', () async {

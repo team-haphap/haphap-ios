@@ -30,6 +30,9 @@ class _PassCertificationPageState extends ConsumerState<PassCertificationPage>
     );
     if (!mounted) return;
     if (submitted == true) {
+      ref
+          .read(passCertificationProvider.notifier)
+          .removeCertification(registrationId);
       final goToMyPage = await pushOnce<bool>(
         const PassCertificationCompletePage(),
       );

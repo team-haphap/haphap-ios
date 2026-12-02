@@ -50,8 +50,11 @@ class MyPageNotifier extends AutoDisposeNotifier<MyPageState> {
   var _summaryRequest = 0;
   var _previewRequest = 0;
 
+  var _disposed = false;
+
   @override
   MyPageState build() {
+    ref.onDispose(() => _disposed = true);
     Future.microtask(loadMyPage);
     return const MyPageState();
   }
@@ -67,7 +70,7 @@ class MyPageNotifier extends AutoDisposeNotifier<MyPageState> {
     }
 
     final result = await ref.read(myPageRepositoryProvider).getMyPageSummary();
-    if (request != _summaryRequest) return;
+    if (_disposed || request != _summaryRequest) return;
 
     switch (result) {
       case Ok(:final value):
@@ -93,7 +96,7 @@ class MyPageNotifier extends AutoDisposeNotifier<MyPageState> {
     final result = await ref
         .read(myPageRepositoryProvider)
         .getMyRegistrationsPreview();
-    if (request != _previewRequest) return;
+    if (_disposed || request != _previewRequest) return;
 
     switch (result) {
       case Ok(:final value):

@@ -22,8 +22,11 @@ class PassCertificationNotifier
     extends AutoDisposeNotifier<PassCertificationState> {
   var _request = 0;
 
+  var _disposed = false;
+
   @override
   PassCertificationState build() {
+    ref.onDispose(() => _disposed = true);
     Future.microtask(getRejectedCertifications);
     return const PassCertificationState();
   }
@@ -33,7 +36,7 @@ class PassCertificationNotifier
     final result = await ref
         .read(passCertificationRepositoryProvider)
         .getRejectedCertifications();
-    if (request != _request) return;
+    if (_disposed || request != _request) return;
 
     switch (result) {
       case Ok(:final value):
@@ -45,6 +48,17 @@ class PassCertificationNotifier
           isError: !state.isLoaded || state.isError,
         );
     }
+  }
+
+  /// 재제출에 성공한 건은 다시 불러오기 전에 바로 뺀다.
+  void removeCertification(int registrationId) {
+    state = PassCertificationState(
+      certifications: state.certifications
+          .where((e) => e.id != registrationId)
+          .toList(),
+      isLoaded: state.isLoaded,
+      isError: state.isError,
+    );
   }
 }
 

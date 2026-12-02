@@ -30,6 +30,7 @@ class MyApplicationState {
     this.applicationList = const [],
     this.isLoaded = false,
     this.isError = false,
+    this.loadedFilter,
   });
 
   final Set<MyApplicationFilterType> selectedFilters;
@@ -39,11 +40,17 @@ class MyApplicationState {
   final bool isLoaded;
   final bool isError;
 
+  /// 지금 보이는 목록의 조회 조건.
+  final MyApplicationFilter? loadedFilter;
+
+  /// 고른 조건의 목록이 도착해 보여줄 수 있는 상태.
+  bool get isListReady => !isError && loadedFilter == queryFilter;
+
   MyApplicationFilter get queryFilter => selectedFilters.length == 1
       ? selectedFilters.first.toFilter()
       : MyApplicationFilter.all;
 
-  bool get isEmpty => isLoaded && !isError && applicationList.isEmpty;
+  bool get isEmpty => isListReady && applicationList.isEmpty;
 
   /// 화면설계서 필터 정책:
   /// - [전체]를 누르면 [전체]만 선택
@@ -83,6 +90,8 @@ class MyApplicationState {
     List<MyApplicationModel>? applicationList,
     bool? isLoaded,
     bool? isError,
+    MyApplicationFilter? loadedFilter,
+    bool clearLoadedFilter = false,
   }) {
     return MyApplicationState(
       selectedFilters: selectedFilters ?? this.selectedFilters,
@@ -91,6 +100,9 @@ class MyApplicationState {
       applicationList: applicationList ?? this.applicationList,
       isLoaded: isLoaded ?? this.isLoaded,
       isError: isError ?? this.isError,
+      loadedFilter: clearLoadedFilter
+          ? null
+          : (loadedFilter ?? this.loadedFilter),
     );
   }
 }
@@ -100,8 +112,11 @@ class MyApplicationNotifier extends AutoDisposeNotifier<MyApplicationState> {
   var _request = 0;
   MyApplicationFilter? _loadedFilter;
 
+  var _disposed = false;
+
   @override
   MyApplicationState build() {
+    ref.onDispose(() => _disposed = true);
     Future.microtask(() => _getMyApplicationList(state.queryFilter));
     return const MyApplicationState();
   }
@@ -130,7 +145,7 @@ class MyApplicationNotifier extends AutoDisposeNotifier<MyApplicationState> {
     final result = await ref
         .read(myPageRepositoryProvider)
         .getMyApplicationList(filter);
-    if (request != _request) return;
+    if (_disposed || request != _request) return;
 
     switch (result) {
       case Ok(:final value):
@@ -141,10 +156,15 @@ class MyApplicationNotifier extends AutoDisposeNotifier<MyApplicationState> {
           applicationList: value.applicationList,
           isLoaded: true,
           isError: false,
+          loadedFilter: filter,
         );
       case Err():
         _loadedFilter = null;
-        state = state.copyWith(isLoaded: true, isError: true);
+        state = state.copyWith(
+          isLoaded: true,
+          isError: true,
+          clearLoadedFilter: true,
+        );
     }
   }
 }

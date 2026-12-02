@@ -6,7 +6,6 @@ import '../../../remote/datasource/api/passcard/pass_card_data_source.dart';
 import '../../api/passcard/pass_card_repository.dart';
 
 const _pageSize = 50;
-const _maxPages = 20;
 
 class PassCardRepositoryImpl implements PassCardRepository {
   const PassCardRepositoryImpl(this._dataSource);
@@ -17,7 +16,8 @@ class PassCardRepositoryImpl implements PassCardRepository {
   Future<Result<List<PassCardStorageModel>>> getPassCardStorage() =>
       runCatchingAsync(() async {
         final cards = <PassCardStorageModel>[];
-        for (var page = 0; page < _maxPages; page++) {
+        // 서버가 마지막 페이지라고 알려줄 때까지 모두 읽는다.
+        for (var page = 0; ; page++) {
           final response = await _dataSource.getPassCardStorage(
             page: page,
             size: _pageSize,

@@ -24,8 +24,11 @@ class PassCardStorageNotifier
     extends AutoDisposeNotifier<PassCardStorageState> {
   var _request = 0;
 
+  var _disposed = false;
+
   @override
   PassCardStorageState build() {
+    ref.onDispose(() => _disposed = true);
     Future.microtask(fetchPassCards);
     return const PassCardStorageState();
   }
@@ -35,7 +38,7 @@ class PassCardStorageNotifier
     final result = await ref
         .read(passCardRepositoryProvider)
         .getPassCardStorage();
-    if (request != _request) return;
+    if (_disposed || request != _request) return;
 
     switch (result) {
       case Ok(:final value):

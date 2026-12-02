@@ -17,6 +17,12 @@ const _nicknameDebounce = Duration(milliseconds: 500);
 /// 입력 중 허용 문자(조합 중인 자음·모음 포함).
 final _nicknameInputRegex = RegExp(r'^[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9ㆍᆞᆢ·‥]*$');
 
+/// 자음·모음 단독 글자.
+final _loneJamoRegex = RegExp(r'[ㄱ-ㅎㅏ-ㅣ\u318D\u119E\u11A2]');
+
+const _validationAttempts = 3;
+const _validationRetryDelay = Duration(seconds: 1);
+
 /// 저장 가능한 닉네임: 완성형 한글·영문·숫자 2~5자.
 final _nicknameCompleteRegex = RegExp(r'^[가-힣a-zA-Z0-9]{2,5}$');
 
@@ -57,6 +63,8 @@ class ProfileState {
     this.isNicknameValid = false,
     this.isNicknameNotDuplicated = true,
     this.isSaving = false,
+    this.isProfileLoaded = false,
+    this.isProfileError = false,
   });
 
   final String profileImageUrl;
@@ -70,12 +78,17 @@ class ProfileState {
   final bool isNicknameNotDuplicated;
   final bool isSaving;
 
+  /// 지금 프로필을 받아 오기 전에는 입력을 막는다(받은 값이 입력을 덮지 않도록).
+  final bool isProfileLoaded;
+  final bool isProfileError;
+
   /// 바뀐 것이 있고, 닉네임이 형식·중복 검사를 통과했을 때만.
   bool get isSaveEnabled =>
       (isNicknameChanged || selectedImage != null) &&
       isNicknameValid &&
       isNicknameNotDuplicated &&
       !nicknameStatus.isError &&
+      isProfileLoaded &&
       !isSaving;
 
   ProfileState copyWith({
@@ -88,6 +101,8 @@ class ProfileState {
     bool? isNicknameValid,
     bool? isNicknameNotDuplicated,
     bool? isSaving,
+    bool? isProfileLoaded,
+    bool? isProfileError,
   }) {
     return ProfileState(
       profileImageUrl: profileImageUrl ?? this.profileImageUrl,
@@ -101,6 +116,8 @@ class ProfileState {
       isNicknameNotDuplicated:
           isNicknameNotDuplicated ?? this.isNicknameNotDuplicated,
       isSaving: isSaving ?? this.isSaving,
+      isProfileLoaded: isProfileLoaded ?? this.isProfileLoaded,
+      isProfileError: isProfileError ?? this.isProfileError,
     );
   }
 }
@@ -109,6 +126,8 @@ class ProfileState {
 class ProfileNotifier extends AutoDisposeNotifier<ProfileState> {
   String _originalNickname = '';
   Timer? _debounce;
+  var _inputGeneration = 0;
+  var _lastComposing = false;
   var _disposed = false;
 
   /// 서버에서 받아 온 닉네임을 입력창에 넣어 달라는 요청(화면이 구독).
@@ -127,14 +146,18 @@ class ProfileNotifier extends AutoDisposeNotifier<ProfileState> {
   Future<void> _getProfile() async {
     final result = await ref.read(myPageRepositoryProvider).getProfile();
     if (_disposed) return;
-    if (result case Ok(:final value)) {
-      _originalNickname = value.nickname;
-      state = state.copyWith(
-        nickname: value.nickname,
-        isNicknameValid: _nicknameCompleteRegex.hasMatch(value.nickname),
-        profileImageUrl: value.profileImageUrl,
-      );
-      onNicknameLoaded?.call(value.nickname);
+    switch (result) {
+      case Ok(:final value):
+        _originalNickname = value.nickname;
+        state = state.copyWith(
+          nickname: value.nickname,
+          isNicknameValid: _nicknameCompleteRegex.hasMatch(value.nickname),
+          profileImageUrl: value.profileImageUrl,
+          isProfileLoaded: true,
+        );
+        onNicknameLoaded?.call(value.nickname);
+      case Err():
+        state = state.copyWith(isProfileError: true);
     }
   }
 
@@ -143,14 +166,21 @@ class ProfileNotifier extends AutoDisposeNotifier<ProfileState> {
     state = state.copyWith(nicknameStatus: ProfileNicknameStatus.tooLong);
   }
 
-  void onNicknameChanged(String nickname) {
+  /// [isComposing]: 한글 조합 중(자음·모음만 있어도 아직 오류로 보지 않는다).
+  void onNicknameChanged(String nickname, {bool isComposing = false}) {
+    if (!state.isProfileLoaded) return;
     if (nickname == state.nickname &&
+        isComposing == _lastComposing &&
         state.nicknameStatus != ProfileNicknameStatus.tooLong) {
       return;
     }
+    _lastComposing = isComposing;
     _debounce?.cancel();
+    final generation = ++_inputGeneration;
 
-    final status = !_nicknameInputRegex.hasMatch(nickname)
+    final hasLoneJamo = _loneJamoRegex.hasMatch(nickname);
+    final status =
+        !_nicknameInputRegex.hasMatch(nickname) || (hasLoneJamo && !isComposing)
         ? ProfileNicknameStatus.invalidCharacter
         : nickname.characters.length < nicknameMinLength
         ? ProfileNicknameStatus.tooShort
@@ -168,15 +198,22 @@ class ProfileNotifier extends AutoDisposeNotifier<ProfileState> {
     );
 
     if (isOriginal || !isValid) return;
-    _debounce = Timer(_nicknameDebounce, () => _validateNickname(nickname));
+    _debounce = Timer(
+      _nicknameDebounce,
+      () => _validateNickname(nickname, generation),
+    );
   }
 
-  Future<void> _validateNickname(String nickname) async {
+  Future<void> _validateNickname(
+    String nickname,
+    int generation, {
+    int attempt = 0,
+  }) async {
     final result = await ref
         .read(myPageRepositoryProvider)
         .getNicknameValidation(nickname);
-    // 그 사이 입력이 바뀌었으면 옛 결과는 버린다.
-    if (_disposed || state.nickname != nickname) return;
+    // 그 사이 입력이 바뀌었으면(같은 글자로 돌아왔어도) 옛 결과는 버린다.
+    if (_disposed || generation != _inputGeneration) return;
 
     switch (result) {
       case Ok(value: NicknameValidationResult.available):
@@ -192,8 +229,13 @@ class ProfileNotifier extends AutoDisposeNotifier<ProfileState> {
           nicknameStatus: ProfileNicknameStatus.invalidCharacter,
         );
       case Err():
-        // 확인에 실패하면 저장을 막아 둔 채로 둔다(Android와 동일).
-        break;
+        // 일시 오류면 몇 번 더 확인한다. 끝내 실패하면 저장은 막아 둔다.
+        if (attempt + 1 < _validationAttempts) {
+          _debounce = Timer(
+            _validationRetryDelay,
+            () => _validateNickname(nickname, generation, attempt: attempt + 1),
+          );
+        }
     }
   }
 
@@ -243,14 +285,34 @@ class ProfileNotifier extends AutoDisposeNotifier<ProfileState> {
         _toast(saveSuccessMessage);
       case Err(:final error):
         state = state.copyWith(isSaving: false);
-        if (error is DioException && error.response?.statusCode == 409) {
+        // 닉네임 오류는 저장할 때 보낸 닉네임이 아직 입력돼 있을 때만 표시.
+        final nicknameError = _nicknameErrorOf(error, sendNickname);
+        if (nicknameError != null && state.nickname == sendNickname) {
           state = state.copyWith(
             isNicknameNotDuplicated: false,
-            nicknameStatus: ProfileNicknameStatus.duplicated,
+            nicknameStatus: nicknameError,
           );
         }
         _toast(saveFailureMessage);
     }
+  }
+
+  ProfileNicknameStatus? _nicknameErrorOf(Object error, String? nickname) {
+    if (nickname == null || error is! DioException) return null;
+    final data = error.response?.data;
+    final code = data is Map ? data['code'] : null;
+    return switch (code) {
+      'DUPLICATE_NICKNAME' ||
+      'NICKNAME_DUPLICATED' => ProfileNicknameStatus.duplicated,
+      'INVALID_NICKNAME_CHARACTER' => ProfileNicknameStatus.invalidCharacter,
+      'INVALID_NICKNAME_LENGTH' =>
+        nickname.characters.length < nicknameMinLength
+            ? ProfileNicknameStatus.tooShort
+            : ProfileNicknameStatus.tooLong,
+      _ when error.response?.statusCode == 409 =>
+        ProfileNicknameStatus.duplicated,
+      _ => null,
+    };
   }
 
   void _toast(String message) {

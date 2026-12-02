@@ -76,6 +76,10 @@ class PassCertificationDetailNotifier
     extends AutoDisposeFamilyNotifier<PassCertificationDetailState, int> {
   var _disposed = false;
 
+  /// 경로별 업로드 세대 — 지웠거나 다시 올린 항목의 옛 응답은 버린다.
+  final _uploadGeneration = <String, int>{};
+  var _generationSeq = 0;
+
   @override
   PassCertificationDetailState build(int arg) {
     ref.onDispose(() => _disposed = true);
@@ -96,8 +100,11 @@ class PassCertificationDetailNotifier
     }
   }
 
+  bool get canStartResubmit =>
+      state.isLoaded && !state.isError && state.certification.isResubmittable;
+
   void onSubmitClick() {
-    if (!state.isLoaded || state.isError) return;
+    if (!canStartResubmit) return;
     state = state.copyWith(isResubmitMode: true);
   }
 
@@ -117,10 +124,12 @@ class PassCertificationDetailNotifier
   }
 
   Future<void> _upload(RegisterProofImageModel image) async {
+    final generation = ++_generationSeq;
+    _uploadGeneration[image.path] = generation;
     final result = await ref
         .read(registerRepositoryProvider)
         .postVerificationImage(image.path, image.fileName);
-    if (_disposed) return;
+    if (_disposed || _uploadGeneration[image.path] != generation) return;
     switch (result) {
       case Ok(:final value):
         _updateImage(image.path, (e) => e.copyWith(imageId: value));
@@ -134,6 +143,7 @@ class PassCertificationDetailNotifier
 
   void onDeleteImageClick(String path) {
     if (state.isSubmitting) return;
+    _uploadGeneration.remove(path);
     state = state.copyWith(
       newImages: state.newImages.where((e) => e.path != path).toList(),
     );

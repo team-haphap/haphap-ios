@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/util/result.dart';
+import '../../../core/widgets/toast/haphap_toast_trigger.dart';
+import '../../../core/widgets/toast/haphap_toast_visuals.dart';
 import '../../../data/model/passcard/pass_card_model.dart';
 import '../../mypage/mypage_riverpod.dart';
 
@@ -52,6 +54,9 @@ class PassCardDetailState {
   }
 }
 
+const _confirmAttempts = 3;
+const _confirmRetryDelay = Duration(seconds: 1);
+
 /// 열 카드 id와, 보관함에서 들어와 "전형 순서상 첫 전형"을 기본 선택할지.
 typedef PassCardDetailArgs = ({int registrationId, bool selectFirstStage});
 
@@ -93,11 +98,22 @@ class PassCardDetailNotifier
           isInitialLoading: false,
         );
       case Err():
-        state = state.copyWith(
-          isInitialLoading: false,
-          isCardLoading: false,
-          isError: state.card == null,
-        );
+        final card = state.card;
+        if (card != null) {
+          // 다른 전형 카드를 못 불러오면 보던 카드와 칩으로 되돌린다.
+          state = state.copyWith(
+            selectedRegistrationId: card.id,
+            isCardLoading: false,
+          );
+          showHapHapToast(
+            const HapHapToastVisuals(
+              message: '합격카드를 불러오지 못했어요. 다시 시도해주세요.',
+              isAlarm: false,
+            ),
+          );
+        } else {
+          state = state.copyWith(isInitialLoading: false, isError: true);
+        }
     }
   }
 
@@ -134,10 +150,16 @@ class PassCardDetailNotifier
         !_confirmed.add(card.id)) {
       return;
     }
-    final result = await ref
-        .read(passCardRepositoryProvider)
-        .patchPassCardConfirm(card.id);
-    if (result is Err) _confirmed.remove(card.id);
+    // 멱등 API라 일시 오류면 몇 번 더 보낸다.
+    for (var attempt = 0; attempt < _confirmAttempts; attempt++) {
+      if (attempt > 0) await Future<void>.delayed(_confirmRetryDelay);
+      if (_disposed) return;
+      final result = await ref
+          .read(passCardRepositoryProvider)
+          .patchPassCardConfirm(card.id);
+      if (result is Ok) return;
+    }
+    _confirmed.remove(card.id);
   }
 }
 
