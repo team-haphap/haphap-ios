@@ -13,6 +13,9 @@ void main() {
     n.setTab(AppNavTab.register);
     n.leaveRegisterTab();
     expect(c.read(navigationProvider), AppNavTab.calendar);
+    // 닫히는 중 한 번 더 눌려도 캘린더에 머문다.
+    n.leaveRegisterTab();
+    expect(c.read(navigationProvider), AppNavTab.calendar);
     // 기록이 없으면 홈
     n.setTab(AppNavTab.home);
     n.leaveRegisterTab();

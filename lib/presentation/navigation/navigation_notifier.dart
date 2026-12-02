@@ -18,6 +18,8 @@ class NavigationNotifier extends AutoDisposeNotifier<AppNavTab> {
 
   /// 내 상태 등록 탭을 닫고 들어오기 전 탭으로 돌아간다.
   void leaveRegisterTab() {
+    // 이미 나간 뒤(닫히는 애니메이션 중 두 번 탭 등)에는 아무것도 안 한다.
+    if (state != AppNavTab.register) return;
     final target = _beforeRegister == AppNavTab.register
         ? AppNavTab.home
         : _beforeRegister;

@@ -52,13 +52,14 @@ class RegisterProofImageModel {
   RegisterProofImageModel copyWith({
     RegisterProofImageErrorType? error,
     int? imageId,
+    bool clearImageId = false,
   }) {
     return RegisterProofImageModel(
       path: path,
       fileName: fileName,
       sizeText: sizeText,
       error: error ?? this.error,
-      imageId: imageId ?? this.imageId,
+      imageId: clearImageId ? null : (imageId ?? this.imageId),
     );
   }
 }

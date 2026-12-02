@@ -158,7 +158,9 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
   int? get _jobId => arg;
 
   bool _disposed = false;
-  bool _checking = false;
+
+  /// 지금 기다리는 결과 확인 요청의 번호(없으면 null).
+  int? _inFlightCheckToken;
 
   /// 결과 확인 요청이 보낸 뒤에도 유효한지 판별하는 번호. 뒤로 가기·선택
   /// 변경마다 올려서, 같은 값으로 돌아왔어도 이전 응답은 버린다.
@@ -322,14 +324,18 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
   }
 
   Future<void> _checkRegistration() async {
-    if (_checking) return;
+    // 같은 화면·선택에서 보낸 요청을 기다리는 중이면 중복 탭은 무시.
+    // 뒤로 가기·선택 변경으로 번호가 바뀌었으면 새로 보낼 수 있다.
+    if (_inFlightCheckToken != null && _inFlightCheckToken == _checkToken) {
+      return;
+    }
     final requested = state.selectedResult;
     final postingId = state.registerInfo.postingId;
     final stageId = state.registerInfo.stageId;
     if (requested == null || postingId == null || stageId == null) return;
 
-    _checking = true;
     final token = ++_checkToken;
+    _inFlightCheckToken = token;
     final checkResult = await ref
         .read(registerRepositoryProvider)
         .postCheckRegistration(
@@ -337,7 +343,7 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
           stageId,
           requested.toRegisterResultType(),
         );
-    _checking = false;
+    if (_inFlightCheckToken == token) _inFlightCheckToken = null;
     if (_disposed) return;
 
     // 응답을 기다리는 동안 화면·선택이 바뀌었으면 무시한다.
@@ -539,25 +545,23 @@ class RegisterNotifier extends AutoDisposeFamilyNotifier<RegisterState, int?> {
           registerUiState: RegisterUiStateFailure(error.toString()),
         );
         if (code != null && _imageErrorCodes.contains(code)) {
-          // 서버가 이미지를 쓸 수 없다고 하면(24시간 지나 삭제 등) 같은 id로
-          // 다시 보내도 계속 실패하므로, 실패 표시 후 합격 인증으로 돌려보낸다.
-          final dead = {for (final e in state.confirmedProofImages) e.path};
+          // 서버가 이미지 id를 쓸 수 없다고 하면(24시간 지나 삭제 등) 같은 id로
+          // 다시 보내도 계속 실패한다. 어떤 id가 문제인지는 알려주지 않으므로
+          // 보낸 이미지를 기기 파일로 다시 올려 새 id를 받고 STEP 4로 돌아간다.
+          final resend = state.confirmedProofImages;
+          final paths = {for (final e in resend) e.path};
           state = state.copyWith(
             step: RegisterStep.passProof,
             confirmedProofImages: const [],
             proofImages: [
               for (final e in state.proofImages)
-                dead.contains(e.path)
-                    ? RegisterProofImageModel(
-                        path: e.path,
-                        fileName: e.fileName,
-                        sizeText: e.sizeText,
-                        error: RegisterProofImageErrorType.loadFailed,
-                      )
-                    : e,
+                paths.contains(e.path) ? e.copyWith(clearImageId: true) : e,
             ],
           );
-          _toast('합격 인증 이미지를 다시 첨부해주세요.');
+          for (final e in resend) {
+            _uploadProofImage(e);
+          }
+          _toast('합격 인증 이미지를 다시 올리고 있어요. 완료되면 다시 등록해주세요.');
         } else if (code == 'DUPLICATE_REGISTRATION') {
           _toast('이미 등록한 결과입니다', isAlarm: true);
         } else {
@@ -591,6 +595,7 @@ const _imageErrorCodes = {
   'IMAGE_NOT_OWNED',
   'IMAGE_ALREADY_ATTACHED',
   'IMAGE_COUNT_INVALID',
+  'IMAGE_REQUIRED',
 };
 
 String? _errorCode(Object error) {

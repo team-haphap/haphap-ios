@@ -391,7 +391,7 @@ void main() {
       expect(s().isButtonEnabled, isTrue);
     });
 
-    test('서버가 이미지를 못 쓴다고 하면 합격 인증으로 돌아가 실패 표시', () async {
+    test('서버가 이미지를 못 쓴다고 하면 합격 인증으로 돌아가 다시 올린 뒤 새 id로 등록', () async {
       await toConfirm();
       n.onTermAgreeToggled(true);
       repo.registerGate = Completer();
@@ -411,8 +411,16 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
       expect(s().step, RegisterStep.passProof);
+      // 보냈던 두 장을 다시 올리는 중 — 실패로 바꾸지 않고 개수도 유지
+      expect(s().validProofImageCount, 2);
       expect(s().uploadedProofImageCount, 0);
       expect(s().isButtonEnabled, isFalse);
+      await finishUpload('/tmp/a.png', const Ok(21));
+      await finishUpload('/tmp/b.png', const Ok(22));
+      n.onNextClick();
+      n.onNextClick();
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.registered!.verificationImageIds, [21, 22]);
     });
 
     test('완료 화면에서 뒤로 가기는 확인 화면이 아니라 완료와 같게 나간다', () async {
@@ -433,9 +441,17 @@ void main() {
       n.onBackClick();
       n.onNextClick(); // 다시 결과 단계로(공고·전형 그대로)
       expect(s().step, RegisterStep.result);
-      repo.checkGate!.complete(const Ok(RegistrationCheckType.newRegistration));
+      // 이전 요청이 끝나기 전이어도 다시 [다음]을 누르면 새로 확인한다.
+      final oldGate = repo.checkGate!;
+      repo.checkGate = Completer();
+      n.onNextClick();
+      expect(repo.checkCalls, 2);
+      oldGate.complete(const Ok(RegistrationCheckType.newRegistration));
       await Future<void>.delayed(Duration.zero);
       expect(s().step, RegisterStep.result);
+      repo.checkGate!.complete(const Ok(RegistrationCheckType.newRegistration));
+      await Future<void>.delayed(Duration.zero);
+      expect(s().step, RegisterStep.contact);
     });
 
     test('합격이 아니면 이미지 id를 보내지 않는다(요청 DTO)', () {
