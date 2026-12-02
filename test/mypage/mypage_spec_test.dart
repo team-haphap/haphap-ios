@@ -19,6 +19,7 @@ import 'package:haphap_ios/presentation/passcertification/detail/pass_certificat
 import 'package:haphap_ios/presentation/register/model/register_proof_image_model.dart';
 import 'package:haphap_ios/presentation/register/register_riverpod.dart';
 import 'package:haphap_ios/presentation/scrap/scrap_list_notifier.dart';
+import 'package:haphap_ios/presentation/scrap/scrap_sync.dart';
 
 import 'mypage_fakes.dart';
 
@@ -414,6 +415,26 @@ void main() {
       // 마지막 선택(해제)이 이미 서버와 같으므로 더 보내지 않는다.
       expect(repo.requests, hasLength(1));
       expect(scrapped(), isFalse);
+    });
+
+    test('다른 화면의 찜 요청이 끝난 뒤에 목록을 불러온다', () async {
+      final pending = c.read(scrapSyncProvider).setScrapped(1, false);
+      repo.scraps = const [];
+      var loaded = false;
+      unawaited(
+        c
+            .read(scrapListProvider.notifier)
+            .getScraps()
+            .then((_) => loaded = true),
+      );
+      await _flush();
+      expect(loaded, isFalse);
+      repo.requests.single.gate.complete(const Ok(false));
+      await pending;
+      await _flush();
+      await _flush();
+      expect(loaded, isTrue);
+      expect(c.read(scrapListProvider).scrapList, isEmpty);
     });
 
     test('진행 중 다시 누르면 끝난 뒤 이어서 보낸다', () async {

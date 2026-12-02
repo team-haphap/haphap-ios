@@ -10,7 +10,7 @@ import '../../data/model/detail/job_result_tab_model.dart';
 import '../../data/model/detail/job_step_model.dart';
 import '../../data/model/detail/job_step_report_model.dart';
 import '../../data/model/detail/job_title_model.dart';
-import '../mypage/mypage_riverpod.dart';
+import '../scrap/scrap_sync.dart';
 import '../scrap/scrap_list_notifier.dart';
 import 'job_detail_riverpod.dart';
 import 'job_detail_side_effect.dart';
@@ -141,6 +141,8 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
     // 이 요청이 나간 뒤 알림을 바꿨다면, 응답의 (이전) 알림 상태는 쓰지 않는다.
     final alarmRevision = _alarmRevision;
     final scrapRevision = _scrapRevision;
+    final scrapSync = ref.read(scrapSyncProvider);
+    final scrapPendingAtStart = scrapSync.isPending(_postingId);
     final result = await ref
         .read(jobDetailRepositoryProvider)
         .getJobPostingDetail(_postingId);
@@ -158,12 +160,13 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
               ? null
               : value.alarmEnabled,
           // 찜도 같은 기준: 요청 중이거나 그 사이 바꿨다면 응답 값을 쓰지 않는다.
-          isScrapActive: _scrapBusy || scrapRevision != _scrapRevision
-              ? null
-              : value.isScrapped,
+          isScrapActive: _canApplyScrap(scrapRevision, scrapPendingAtStart)
+              ? value.isScrapped
+              : null,
           uiState: const JobDetailUiStateSuccess(),
           hasLoadedDetail: true,
         );
+        _afterDetailScrap(value.isScrapped, scrapRevision, scrapPendingAtStart);
       case Err(:final error):
         // 이미 보이던 정보는 그대로 둔다(새로고침 실패).
         state = state.copyWith(
@@ -312,16 +315,42 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
   /// 찜을 바꾼 횟수 — 바꾸기 전에 출발한 상세 응답이 되돌리지 않게.
   int _scrapRevision = 0;
 
+  /// 내 찜 요청 중에 도착한 상세 응답의 찜 값 — 요청이 실패하면 이 값을 쓴다.
+  bool? _heldScrap;
+
+  bool _canApplyScrap(int revision, bool pendingAtStart) =>
+      !_scrapBusy &&
+      revision == _scrapRevision &&
+      !pendingAtStart &&
+      !ref.read(scrapSyncProvider).isPending(_postingId);
+
+  /// 상세 응답의 찜 값을 바로 못 쓴 경우의 처리.
+  void _afterDetailScrap(bool isScrapped, int revision, bool pendingAtStart) {
+    if (_canApplyScrap(revision, pendingAtStart)) return;
+    if (_scrapBusy && revision == _scrapRevision) {
+      _heldScrap = isScrapped;
+      return;
+    }
+    // 다른 화면(찜 목록)에서 보낸 요청이 진행 중이었다면, 끝난 뒤 그 결과로 맞춘다.
+    final sync = ref.read(scrapSyncProvider);
+    sync.settled(_postingId).then((_) {
+      if (_disposed || _scrapBusy || revision != _scrapRevision) return;
+      state = state.copyWith(
+        isScrapActive: sync.confirmedState(_postingId) ?? isScrapped,
+      );
+    });
+  }
+
   /// 화면설계서: 찜 추가·취소할 때마다 토스트. 실패하면 상태 그대로, 토스트 없음.
   Future<void> onScrapClick() async {
     if (_scrapBusy || !state.hasLoadedDetail) return;
     _scrapBusy = true;
+    _heldScrap = null;
     try {
       final isScrapActive = state.isScrapActive;
-      final repository = ref.read(scrapRepositoryProvider);
-      final result = isScrapActive
-          ? await repository.deleteScrap(_postingId)
-          : await repository.postScrap(_postingId);
+      final result = await ref
+          .read(scrapSyncProvider)
+          .setScrapped(_postingId, !isScrapActive);
       if (_disposed) return;
       switch (result) {
         case Ok(:final value):
@@ -335,8 +364,13 @@ class JobDetailNotifier extends AutoDisposeFamilyNotifier<JobDetailState, int> {
           );
         case Err(:final error):
           debugPrint('찜 ${isScrapActive ? '취소' : '추가'} 실패: $error');
+          // 요청 중에 받은 최신 상세 값이 있으면 그걸로 맞춘다.
+          if (_heldScrap case final held?) {
+            state = state.copyWith(isScrapActive: held);
+          }
       }
     } finally {
+      _heldScrap = null;
       _scrapBusy = false;
     }
   }

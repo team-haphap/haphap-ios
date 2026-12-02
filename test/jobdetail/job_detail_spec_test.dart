@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haphap_ios/presentation/scrap/scrap_sync.dart';
 import 'package:haphap_ios/presentation/jobdetail/job_detail_notifier.dart';
 import 'package:haphap_ios/presentation/mypage/mypage_riverpod.dart';
 import 'package:haphap_ios/data/repository/api/scrap/scrap_repository.dart';
@@ -448,6 +449,35 @@ void main() {
       repo.detailGate!.complete(); // 찜 전 값(false)을 가진 응답
       await _settle();
       expect(state().isScrapActive, isTrue);
+    });
+
+    test('요청 중 받은 상세 값은 내 찜 요청이 실패하면 적용', () async {
+      start();
+      await _settle();
+      final n = c.read(jobDetailProvider(7).notifier);
+      unawaited(n.onScrapClick()); // 추가 요청(대기)
+      repo.scrappedOnServer = true; // 다른 기기에서 이미 찜
+      await n.onRefreshClick();
+      expect(state().isScrapActive, isFalse);
+      scraps.gate!.complete(Err(Exception('500')));
+      await _settle();
+      expect(state().isScrapActive, isTrue);
+    });
+
+    test('찜 목록에서 보낸 취소가 끝나면 상세도 그 결과로 맞춘다', () async {
+      // 목록 쪽 요청(같은 앱 공용 경로)이 진행 중일 때 상세를 연다.
+      repo.scrappedOnServer = true;
+      final pending = c.read(scrapSyncProvider).setScrapped(7, false);
+      start();
+      await _settle();
+      expect(state().isScrapActive, isFalse); // 조회 값(true)을 바로 쓰지 않음
+      scraps.gate!.complete(const Ok(false));
+      await pending;
+      await _settle();
+      expect(state().isScrapActive, isFalse);
+      // 이후 하트를 누르면 추가(POST)가 나간다.
+      unawaited(c.read(jobDetailProvider(7).notifier).onScrapClick());
+      expect(scraps.calls.last, 'post');
     });
   });
 }

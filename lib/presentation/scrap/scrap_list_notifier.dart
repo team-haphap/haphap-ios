@@ -5,6 +5,7 @@ import '../../core/widgets/toast/haphap_toast_trigger.dart';
 import '../../core/widgets/toast/haphap_toast_visuals.dart';
 import '../../data/model/scrap/scrap_model.dart';
 import '../mypage/mypage_riverpod.dart';
+import 'scrap_sync.dart';
 
 const scrapRemovedMessage = '찜한 공고에서 취소했어요.';
 const scrapAddedMessage = '찜한 공고에 추가했어요.';
@@ -65,7 +66,11 @@ class ScrapListNotifier extends AutoDisposeNotifier<ScrapListState> {
 
   Future<void> getScraps() async {
     final request = ++_loadRequest;
-    final result = await ref.read(scrapRepositoryProvider).getScraps();
+    final repository = ref.read(scrapRepositoryProvider);
+    // 공고 상세 등에서 보낸 찜 요청이 끝난 뒤에 불러와야 목록이 서버와 맞는다.
+    await ref.read(scrapSyncProvider).settled();
+    if (_disposed || request != _loadRequest) return;
+    final result = await repository.getScraps();
     if (_disposed || request != _loadRequest) return;
 
     switch (result) {
@@ -114,12 +119,10 @@ class ScrapListNotifier extends AutoDisposeNotifier<ScrapListState> {
   }
 
   Future<void> _sync(int postingId) async {
-    final repository = ref.read(scrapRepositoryProvider);
+    final sync = ref.read(scrapSyncProvider);
     while (!_disposed && _desired[postingId] != _confirmed[postingId]) {
       final want = _desired[postingId]!;
-      final result = want
-          ? await repository.postScrap(postingId)
-          : await repository.deleteScrap(postingId);
+      final result = await sync.setScrapped(postingId, want);
       if (_disposed) return;
 
       switch (result) {
