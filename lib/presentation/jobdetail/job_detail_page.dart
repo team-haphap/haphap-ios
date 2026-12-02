@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
+import '../../core/extensions/no_ripple_clickable.dart';
 import '../../core/type/button_type.dart';
 import '../../core/widgets/button/haphap_basic_button.dart';
 import '../../core/widgets/button/haphap_refresh_button.dart';
+import '../../core/widgets/error/haphap_error_view.dart';
 import '../../core/widgets/image/url_image.dart';
 import '../../core/widgets/toast/toast_bottom_inset.dart';
 import '../register/register_page.dart';
 import 'job_detail_riverpod.dart';
 import 'job_detail_side_effect.dart';
+import 'job_detail_ui_state.dart';
 import 'type/job_result_card_type.dart';
 import 'widgets/job_detail_report_empty.dart';
 import 'widgets/job_detail_title_section.dart';
@@ -48,6 +52,12 @@ class JobDetailPage extends ConsumerWidget {
         }
       }
     });
+
+    // 공고를 처음부터 불러오지 못했으면(삭제된 공고·인터넷 끊김·서버 오류)
+    // 빈 상세 대신 에러 처리 뷰. 이미 보이던 상세의 새로고침 실패는 그대로 둔다.
+    if (!state.hasLoadedDetail && state.uiState is JobDetailUiStateFailure) {
+      return const _JobDetailErrorPage();
+    }
 
     final reports = state.reports.take(_maxVisibleReports).toList();
     // 지금 선택한 전형의 집계가 왔을 때만 숫자를 보여준다.
@@ -201,6 +211,46 @@ class _SectionTitle extends StatelessWidget {
       child: Text(
         title,
         style: AppTextStyles.bodyBold18.copyWith(color: AppColors.gray800),
+      ),
+    );
+  }
+}
+
+/// 디자인 '에러처리뷰' — 뒤로가기만 있는 헤더 + 에러 안내.
+class _JobDetailErrorPage extends StatelessWidget {
+  const _JobDetailErrorPage();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.white,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 디자인: 높이 50, 좌우 20, 위아래 10, 뒤로가기 30.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+              child: NoRippleClickable(
+                onTap: () {
+                  if (ModalRoute.of(context)?.isCurrent ?? false) {
+                    Navigator.of(context).pop();
+                  }
+                },
+                child: SvgPicture.asset(
+                  'assets/icons/calendar/icn_chevron_left_30.svg',
+                  width: 30,
+                  height: 30,
+                  colorFilter: const ColorFilter.mode(
+                    AppColors.gray800,
+                    BlendMode.srcIn,
+                  ),
+                ),
+              ),
+            ),
+            const Expanded(child: HapHapErrorView()),
+          ],
+        ),
       ),
     );
   }

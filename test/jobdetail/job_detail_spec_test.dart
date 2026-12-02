@@ -16,6 +16,7 @@ import 'package:haphap_ios/data/remote/dto/detail/job_detail_stage_statistic_dto
 import 'package:haphap_ios/data/remote/dto/detail/job_detail_stage_status_dto.dart';
 import 'package:haphap_ios/data/repository/api/detail/job_detail_repository.dart';
 import 'package:haphap_ios/data/repository/api/viewcount/view_count_repository.dart';
+import 'package:haphap_ios/presentation/jobdetail/job_detail_page.dart';
 import 'package:haphap_ios/presentation/jobdetail/job_detail_riverpod.dart';
 import 'package:haphap_ios/presentation/jobdetail/type/job_step_status.dart';
 import 'package:haphap_ios/presentation/jobdetail/widgets/job_detail_title_section.dart';
@@ -36,6 +37,7 @@ class _Repo implements JobDetailRepository {
 
   Completer<void>? detailGate;
   bool alarmEnabledOnServer = false;
+  bool detailFails = false;
 
   @override
   Future<Result<JobDetailModel>> getJobPostingDetail(int postingId) async {
@@ -43,6 +45,7 @@ class _Repo implements JobDetailRepository {
     final enabled = alarmEnabledOnServer; // 요청 시점의 서버 값.
     final gate = detailGate;
     if (gate != null) await gate.future;
+    if (detailFails) return Err(Exception('404 POSTING_NOT_FOUND'));
     return Ok(
       JobDetailModel(
         titleInfo: JobTitleModel(companyName: '카카오 $detailCalls'),
@@ -325,5 +328,23 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.text('레퍼런스체크(최종) 진행 중'), findsOneWidget);
+  });
+
+  testWidgets('공고를 처음부터 못 불러오면 에러 처리 뷰(등록하기 없음)', (tester) async {
+    final r = _Repo()..detailFails = true;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          jobDetailRepositoryProvider.overrideWithValue(r),
+          viewCountRepositoryProvider.overrideWithValue(_Views()),
+        ],
+        child: const MaterialApp(home: JobDetailPage(postingId: 7)),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('문제가 발생했어요!'), findsOneWidget);
+    expect(find.text('일시적인 오류가 발생했어요\n잠시 후 다시 시도해주세요'), findsOneWidget);
+    expect(find.text('등록하기'), findsNothing);
   });
 }
