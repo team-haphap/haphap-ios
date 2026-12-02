@@ -83,6 +83,7 @@ flutter:
     - assets/icons/calendar/
     - assets/icons/register/
     - assets/icons/jobdetail/
+    - assets/images/setting/
     - assets/icons/mypage/
     - .env
 

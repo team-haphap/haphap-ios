@@ -61,12 +61,16 @@ class HapHapBasicButton extends StatelessWidget {
     required this.textStyle,
     required this.colorType,
     required this.onClick,
+    this.disabledBackgroundColor,
+    this.disabledTextColor,
   });
 
   final String text;
   final TextStyle textStyle;
   final HapHapButtonType colorType;
   final VoidCallback onClick;
+  final Color? disabledBackgroundColor;
+  final Color? disabledTextColor;
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +84,7 @@ class HapHapBasicButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: isEnabled
               ? style.backgroundColor
-              : style.disabledBackgroundColor,
+              : disabledBackgroundColor ?? style.disabledBackgroundColor,
           borderRadius: BorderRadius.circular(8),
         ),
         // Android #136 — 긴 전형명은 2줄까지 가운데 정렬, 넘치면 말줄임.
@@ -92,7 +96,9 @@ class HapHapBasicButton extends StatelessWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: textStyle.copyWith(
-            color: isEnabled ? style.textColor : style.disabledTextColor,
+            color: isEnabled
+                ? style.textColor
+                : disabledTextColor ?? style.disabledTextColor,
           ),
         ),
       ),

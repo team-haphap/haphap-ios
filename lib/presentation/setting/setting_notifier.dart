@@ -42,11 +42,16 @@ class SettingState {
 
 /// Android `SettingViewModel.kt`에 대응.
 class SettingNotifier extends AutoDisposeNotifier<SettingState> {
+  bool _disposed = false;
+
   @override
-  SettingState build() => const SettingState();
+  SettingState build() {
+    ref.onDispose(() => _disposed = true);
+    return const SettingState();
+  }
 
   void onLogoutClick() {
-    if (state.settingUiState == SettingUiState.loading) return;
+    if (_disposed || state.settingUiState != SettingUiState.idle) return;
     state = state.copyWith(isLogoutDialogVisible: true);
   }
 
@@ -55,13 +60,14 @@ class SettingNotifier extends AutoDisposeNotifier<SettingState> {
   }
 
   Future<void> onLogoutConfirm() async {
-    if (state.settingUiState == SettingUiState.loading) return;
+    if (_disposed || state.settingUiState != SettingUiState.idle) return;
     state = state.copyWith(
       isLogoutDialogVisible: false,
       settingUiState: SettingUiState.loading,
     );
 
     final result = await ref.read(myPageRepositoryProvider).postLogout();
+    if (_disposed) return;
     switch (result) {
       case Ok():
         unawaited(logoutKakaoSdk());

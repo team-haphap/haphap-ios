@@ -55,11 +55,17 @@ class LeaveState {
 
 /// Android `LeaveViewModel.kt`에 대응.
 class LeaveNotifier extends AutoDisposeNotifier<LeaveState> {
+  bool _disposed = false;
+
   @override
-  LeaveState build() => const LeaveState();
+  LeaveState build() {
+    ref.onDispose(() => _disposed = true);
+    return const LeaveState();
+  }
 
   /// Android `snapshotFlow { etcReasonState.text.isBlank() }`에 대응.
   void onEtcReasonChanged(String text) {
+    if (_disposed || state.isLoading) return;
     final isBlank = text.trim().isEmpty;
     if (isBlank != state.isEtcReasonBlank) {
       state = state.copyWith(isEtcReasonBlank: isBlank);
@@ -67,13 +73,18 @@ class LeaveNotifier extends AutoDisposeNotifier<LeaveState> {
   }
 
   void onReasonClick(LeaveReasonType reason) {
+    if (_disposed || state.isLoading || state.isLeaveCompleted) return;
     state = state.copyWith(
       selectedReason: () => state.selectedReason == reason ? null : reason,
     );
   }
 
   Future<void> onLeaveClick(String etcReasonText) async {
-    if (!state.isButtonEnabled) return;
+    if (_disposed || state.isLeaveCompleted || !state.isButtonEnabled) return;
+    if (state.selectedReason == LeaveReasonType.etc &&
+        etcReasonText.trim().isEmpty) {
+      return;
+    }
     final reason = state.selectedReason;
     if (reason == null) return;
 
@@ -86,6 +97,7 @@ class LeaveNotifier extends AutoDisposeNotifier<LeaveState> {
           reason == LeaveReasonType.etc ? _limitEtcReason(etcReasonText) : null,
         );
 
+    if (_disposed) return;
     switch (result) {
       case Ok():
         unawaited(logoutKakaoSdk());

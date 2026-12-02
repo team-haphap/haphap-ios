@@ -20,6 +20,7 @@ class LeaveCheckItem extends StatelessWidget {
     required this.onCheckedChange,
     required this.etcReasonController,
     this.etcReasonFocusNode,
+    this.readOnly = false,
     this.checked = false,
     this.isEtc = false,
   });
@@ -28,6 +29,7 @@ class LeaveCheckItem extends StatelessWidget {
   final ValueChanged<bool> onCheckedChange;
   final TextEditingController etcReasonController;
   final FocusNode? etcReasonFocusNode;
+  final bool readOnly;
   final bool checked;
   final bool isEtc;
 
@@ -50,10 +52,12 @@ class LeaveCheckItem extends StatelessWidget {
                   height: 24,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  text,
-                  style: AppTextStyles.bodySemiBold14.copyWith(
-                    color: AppColors.gray600,
+                Expanded(
+                  child: Text(
+                    text,
+                    style: AppTextStyles.bodySemiBold14.copyWith(
+                      color: AppColors.gray600,
+                    ),
                   ),
                 ),
               ],
@@ -78,6 +82,7 @@ class LeaveCheckItem extends StatelessWidget {
                   Flexible(
                     child: HapHapBasicTextField(
                       controller: etcReasonController,
+                      readOnly: readOnly,
                       focusNode: etcReasonFocusNode,
                       textColor: AppColors.gray500,
                       textStyle: AppTextStyles.captionRegular11,
