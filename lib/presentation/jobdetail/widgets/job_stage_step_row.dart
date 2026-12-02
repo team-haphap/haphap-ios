@@ -47,14 +47,16 @@ class _JobStageStep extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // 큰 글자 설정에서는 숫자에 맞춰 커진다.
+          // 지름 23 원(디자인). 큰 글자 설정에서는 글자와 같은 비율로 커진다.
+          // (alignment를 준 Container는 칸 폭 60까지 늘어나 타원이 되므로
+          // 크기를 직접 정한다.)
           Container(
-            constraints: const BoxConstraints(minWidth: 23, minHeight: 23),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            width: _circleSize(context),
+            height: _circleSize(context),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: style.circleColor,
-              borderRadius: BorderRadius.circular(1000),
+              shape: BoxShape.circle,
             ),
             child: Text(
               '${step.number}',
@@ -81,3 +83,9 @@ class _JobStageStep extends StatelessWidget {
     );
   }
 }
+
+const _circleDiameter = 23.0;
+
+double _circleSize(BuildContext context) => MediaQuery.textScalerOf(
+  context,
+).scale(_circleDiameter).clamp(_circleDiameter, _circleDiameter * 2);
