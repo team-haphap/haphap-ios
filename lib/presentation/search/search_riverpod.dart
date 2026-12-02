@@ -29,7 +29,6 @@ final searchRepositoryProvider = Provider<SearchRepository>(
   ),
 );
 
-final searchProvider =
-    AutoDisposeNotifierProvider<SearchNotifier, SearchState>(
-      SearchNotifier.new,
-    );
+final searchProvider = AutoDisposeNotifierProvider<SearchNotifier, SearchState>(
+  SearchNotifier.new,
+);

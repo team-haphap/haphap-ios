@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/fcm/haphap_notification.dart';
 import '../../core/fcm/notification_destination.dart';
+import '../../core/util/result.dart';
 import '../../core/widgets/haphap_nav_bar.dart';
 import '../../core/widgets/toast/toast_bottom_inset.dart';
 import '../calendar/calendar_page.dart';
 import '../home/home_page.dart';
 import '../jobdetail/job_detail_page.dart';
+import '../mypage/mypage_riverpod.dart';
 import '../joblist/job_list_page.dart';
 import '../passcard/detail/pass_card_detail_page.dart';
 import '../passcertification/complete/pass_certification_complete_page.dart';
@@ -49,7 +51,11 @@ class _NavigationPageState extends ConsumerState<NavigationPage> {
     final destination = pendingNotification.value;
     if (!mounted || destination == null) return;
     pendingNotification.value = null;
-    await openNotificationDestination(Navigator.of(context), destination);
+    await openNotificationDestination(
+      Navigator.of(context),
+      ProviderScope.containerOf(context, listen: false),
+      destination,
+    );
   }
 
   @override
@@ -142,9 +148,19 @@ class _NavigationPageState extends ConsumerState<NavigationPage> {
 
 Future<void> openNotificationDestination(
   NavigatorState navigator,
-  NotificationDestination destination, {
+  ProviderContainer container,
+  NotificationDestination notification, {
   bool animate = true,
 }) async {
+  // 종류 없이 등록 번호만 온 알림은 서버의 지금 상태로 갈 곳을 정한다.
+  final destination = notification is CertificationNotification
+      ? await resolveCertificationNotification(
+          container,
+          notification.registrationId,
+        )
+      : notification;
+  if (destination == null || !navigator.mounted) return;
+
   final page = switch (destination) {
     PostingNotification(:final postingId, :final stageId) => JobDetailPage(
       postingId: postingId,
@@ -174,4 +190,25 @@ Future<void> openNotificationDestination(
       ),
     );
   }
+}
+
+/// 재제출이 필요한 반려 건이면 반려 화면, 승인돼 합격카드가 있으면 합격카드,
+/// 둘 다 아니면(검토 중·기한 지남·조회 실패) 이동하지 않는다.
+Future<NotificationDestination?> resolveCertificationNotification(
+  ProviderContainer container,
+  int registrationId,
+) async {
+  final rejected = await container
+      .read(passCertificationRepositoryProvider)
+      .getRejectedCertifications();
+  if (rejected case Ok(
+    :final value,
+  ) when value.any((item) => item.id == registrationId)) {
+    return RejectionNotification(registrationId);
+  }
+  final card = await container
+      .read(passCardRepositoryProvider)
+      .getPassCardDetail(registrationId);
+  if (card is Ok) return CardNotification(registrationId);
+  return null;
 }

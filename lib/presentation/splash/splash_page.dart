@@ -29,7 +29,12 @@ class SplashPage extends ConsumerWidget {
       pendingNotification.value = null;
       navigator.pushAndClearBackStack(const NavigationPage());
       if (notification != null) {
-        openNotificationDestination(navigator, notification, animate: false);
+        openNotificationDestination(
+          navigator,
+          ProviderScope.containerOf(context, listen: false),
+          notification,
+          animate: false,
+        );
         return;
       }
 

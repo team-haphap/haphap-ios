@@ -59,8 +59,10 @@ class SearchState {
       popularKeywordUiState is UiStateIdle ||
       popularKeywordUiState is UiStateLoading;
 
+  /// 보여줄 것이 하나도 없을 때(최근·인기 모두 실패)만 에러 화면.
+  /// 하나라도 있으면 그 영역만 비우고 검색은 계속 쓸 수 있게 한다.
   bool get hasInitialError =>
-      recentSearchListUiState is UiStateFailure ||
+      recentSearchListUiState is UiStateFailure &&
       popularKeywordUiState is UiStateFailure;
 
   SearchSection get section {

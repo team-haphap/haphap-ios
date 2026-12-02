@@ -139,22 +139,22 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    if (!showError)
-                      Expanded(
-                        child: state.isInitialLoading
-                            ? const SearchFieldSkeleton()
-                            : HapHapSearchTextField(
-                                controller: _controller,
-                                focusNode: _focusNode,
-                                // 화면설계서 1-1·1-2: 진입 시 플레이스홀더 없이 커서만,
-                                // 지운 뒤에도 다시 보이지 않는다.
-                                placeholder: '',
-                                onSearch: () => _runSearch(
-                                  _controller.text,
-                                  saveRecent: true,
-                                ),
+                    // 에러 화면이어도 검색창은 남겨 둔다(검색 자체는 될 수 있음).
+                    Expanded(
+                      child: state.isInitialLoading
+                          ? const SearchFieldSkeleton()
+                          : HapHapSearchTextField(
+                              controller: _controller,
+                              focusNode: _focusNode,
+                              // 화면설계서 1-1·1-2: 진입 시 플레이스홀더 없이 커서만,
+                              // 지운 뒤에도 다시 보이지 않는다.
+                              placeholder: '',
+                              onSearch: () => _runSearch(
+                                _controller.text,
+                                saveRecent: true,
                               ),
-                      ),
+                            ),
+                    ),
                   ],
                 ),
               ),
