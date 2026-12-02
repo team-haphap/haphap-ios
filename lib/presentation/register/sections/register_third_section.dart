@@ -77,7 +77,12 @@ class _NotificationChannelGrid extends StatelessWidget {
     final channels = NotificationChannelType.values;
     final rows = <List<NotificationChannelType>>[];
     for (var i = 0; i < channels.length; i += _channelColumnCount) {
-      rows.add(channels.sublist(i, (i + _channelColumnCount).clamp(0, channels.length)));
+      rows.add(
+        channels.sublist(
+          i,
+          (i + _channelColumnCount).clamp(0, channels.length),
+        ),
+      );
     }
 
     return Column(

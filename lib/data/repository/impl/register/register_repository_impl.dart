@@ -51,6 +51,10 @@ class RegisterRepositoryImpl implements RegisterRepository {
       if (result == null) throw StateError('result is required');
 
       final isPending = result == RegisterResultType.pending;
+      final isPass = result == RegisterResultType.pass;
+      if (isPass && registerInfo.verificationImageIds.isEmpty) {
+        throw StateError('verificationImageIds is required for PASS');
+      }
 
       final request = RegisterRequestDto(
         postingId: postingId,
@@ -63,10 +67,21 @@ class RegisterRepositoryImpl implements RegisterRepository {
         result: result.apiValue,
         anonymous: registerInfo.anonymous,
         alarmEnabled: registerInfo.alarmEnabled,
+        verificationImageIds: isPass ? registerInfo.verificationImageIds : null,
       );
 
       final response = await _dataSource.postRegister(request);
       return response.checkData().toModel();
+    });
+  }
+
+  @override
+  Future<Result<int>> postVerificationImage(String path, String fileName) {
+    return runCatchingAsync(() async {
+      final response = await _dataSource.postVerificationImage(path, fileName);
+      final ids = response.checkData().imageIds;
+      if (ids.isEmpty) throw StateError('imageIds is empty');
+      return ids.first;
     });
   }
 

@@ -6,20 +6,17 @@ enum PassResultStatusButton {
   pass(
     text: '합격했어요',
     defaultBadgeAsset: 'assets/images/register/img_register_pass_default.png',
-    selectedBadgeAsset:
-        'assets/images/register/img_register_pass_selected.png',
+    selectedBadgeAsset: 'assets/images/register/img_register_pass_selected.png',
   ),
   failed(
     text: '불합격했어요',
     defaultBadgeAsset: 'assets/images/register/img_register_fail_default.png',
-    selectedBadgeAsset:
-        'assets/images/register/img_register_fail_selected.png',
+    selectedBadgeAsset: 'assets/images/register/img_register_fail_selected.png',
   ),
   dontKnow(
     text: '아직 몰라요',
     defaultBadgeAsset: 'assets/images/register/img_register_wait_default.png',
-    selectedBadgeAsset:
-        'assets/images/register/img_register_wait_selected.png',
+    selectedBadgeAsset: 'assets/images/register/img_register_wait_selected.png',
   );
 
   const PassResultStatusButton({

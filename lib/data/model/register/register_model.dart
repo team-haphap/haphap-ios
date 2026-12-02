@@ -12,6 +12,7 @@ class RegisterModel {
     this.contactedMethod = const [],
     this.anonymous = false,
     this.alarmEnabled = false,
+    this.verificationImageIds = const [],
   });
 
   final int? postingId;
@@ -27,6 +28,9 @@ class RegisterModel {
   final bool anonymous;
   final bool alarmEnabled;
 
+  /// 업로드가 끝난 합격 인증 이미지 id(합격일 때만 보낸다).
+  final List<int> verificationImageIds;
+
   RegisterModel copyWith({
     int? postingId,
     bool clearPostingId = false,
@@ -40,6 +44,7 @@ class RegisterModel {
     List<NotificationChannelType>? contactedMethod,
     bool? anonymous,
     bool? alarmEnabled,
+    List<int>? verificationImageIds,
   }) {
     return RegisterModel(
       postingId: clearPostingId ? null : (postingId ?? this.postingId),
@@ -54,6 +59,7 @@ class RegisterModel {
       contactedMethod: contactedMethod ?? this.contactedMethod,
       anonymous: anonymous ?? this.anonymous,
       alarmEnabled: alarmEnabled ?? this.alarmEnabled,
+      verificationImageIds: verificationImageIds ?? this.verificationImageIds,
     );
   }
 }

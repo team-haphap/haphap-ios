@@ -1,5 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
@@ -7,19 +10,24 @@ import '../../core/type/button_type.dart';
 import '../../core/widgets/button/haphap_basic_button.dart';
 import '../../core/widgets/haphap_nav_bar.dart' show AppNavTab;
 import '../../core/widgets/modal/haphap_dialog.dart';
+import '../../core/widgets/toast/haphap_toast_trigger.dart';
+import '../../core/widgets/toast/haphap_toast_visuals.dart';
 import '../../core/widgets/toast/toast_bottom_inset.dart';
 import '../jobdetail/job_detail_page.dart';
 import '../jobdetail/job_detail_riverpod.dart';
 import '../navigation/navigation_riverpod.dart';
+import 'model/register_proof_image_model.dart';
 import 'passcard/register_pass_card_page.dart';
 import 'register_notifier.dart';
 import 'register_riverpod.dart';
 import 'register_side_effect.dart';
+import 'sections/register_confirm_section.dart';
 import 'sections/register_fifth_section.dart';
 import 'sections/register_first_section.dart';
-import 'sections/register_fourth_section.dart';
+import 'sections/register_pass_proof_section.dart';
 import 'sections/register_second_section.dart';
 import 'sections/register_third_section.dart';
+import 'type/register_step.dart';
 import 'widgets/register_progress_bar.dart';
 import 'widgets/register_top_bar.dart';
 
@@ -70,16 +78,12 @@ class RegisterPage extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             child: ToastBottomInset(
               child: HapHapBasicButton(
-                text: switch (state.step) {
-                  1 || 2 || 3 => '다음',
-                  4 => '등록하기',
-                  _ => '완료',
-                },
+                text: state.step.buttonText,
                 textStyle: AppTextStyles.bodyBold18,
                 colorType: HapHapButtonTypePrimary(
                   enabled: state.isButtonEnabled,
                 ),
-                onClick: () => _onNextClick(notifier, state.step),
+                onClick: notifier.onNextClick,
               ),
             ),
           ),
@@ -91,26 +95,29 @@ class RegisterPage extends ConsumerWidget {
         bottom: false,
         child: Column(
           children: [
-            if (state.step < 5) ...[
+            if (state.step.isTopBarVisible)
               RegisterTopBar(
-                onBackClick: () =>
-                    _onTopBarBackClick(context, ref, notifier, state.step),
+                onBackClick: () => _onTopBarBackClick(context, ref, notifier),
               ),
-              if (state.step <= 3)
-                RegisterProgressBar(progress: state.step, totalSteps: 3)
-              else if (state.step == 4)
-                const SizedBox(height: 48),
-            ],
-            Expanded(child: _buildStep(state, notifier)),
+            if (state.step.progress case final progress?)
+              RegisterProgressBar(
+                progress: progress,
+                totalSteps: RegisterStep.progressStepCount,
+              ),
+            Expanded(child: _buildStep(context, state, notifier)),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildStep(RegisterState state, RegisterNotifier notifier) {
+  Widget _buildStep(
+    BuildContext context,
+    RegisterState state,
+    RegisterNotifier notifier,
+  ) {
     return switch (state.step) {
-      1 => RegisterFirstSection(
+      RegisterStep.selectProcess => RegisterFirstSection(
         announceList: state.announceList,
         selectedAnnounce: state.selectedAnnounce,
         onAnnounceSelected: notifier.onAnnounceSelected,
@@ -119,11 +126,11 @@ class RegisterPage extends ConsumerWidget {
         selectedProcessId: state.registerInfo.stageId,
         onProcessSelected: notifier.onProcessSelected,
       ),
-      2 => RegisterSecondSection(
+      RegisterStep.result => RegisterSecondSection(
         selectedResult: state.selectedResult,
         onResultSelected: notifier.onResultSelected,
       ),
-      3 => RegisterThirdSection(
+      RegisterStep.contact => RegisterThirdSection(
         contactDate: state.registerInfo.contactedDate,
         onDateSelected: notifier.onDateSelected,
         contactTime: state.registerInfo.contactedTime,
@@ -131,19 +138,46 @@ class RegisterPage extends ConsumerWidget {
         selectedChannels: state.registerInfo.contactedMethod,
         onChannelToggled: notifier.onChannelToggled,
       ),
-      4 => RegisterFourthSection(
+      RegisterStep.passProof => RegisterPassProofSection(
+        images: state.proofImages,
+        validCount: state.validProofImageCount,
+        onAddImageClick: notifier.onAddImageClick,
+        onRemoveImage: notifier.onRemoveImage,
+      ),
+      RegisterStep.confirm => RegisterConfirmSection(
         recruitName: state.selectedAnnounce?.text ?? '',
         recruitProcess: _selectedProcessText(state),
         selectedResult: state.selectedResult,
         contactDate: state.registerInfo.contactedDate,
         contactTime: state.registerInfo.contactedTime,
+        proofImagePaths: [for (final e in state.uploadedProofImages) e.path],
         isAlarmAgreed: state.registerInfo.alarmEnabled,
         onAlarmAgreeToggled: notifier.onAlarmAgreeToggled,
         isTermAgreed: state.registerInfo.anonymous,
         onTermAgreeToggled: notifier.onTermAgreeToggled,
+        onInquiryClick: _openInquiryMail,
       ),
-      _ => const RegisterFifthSection(),
+      RegisterStep.complete => const RegisterFifthSection(),
     };
+  }
+
+  /// [문의하기] — 기기 메일 앱으로 haphapkr@gmail.com 앞 새 메일.
+  Future<void> _openInquiryMail() async {
+    final uri = Uri(scheme: 'mailto', path: _inquiryEmail);
+    var opened = false;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened) {
+      showHapHapToast(
+        const HapHapToastVisuals(
+          message: '메일 앱을 열 수 없어요. $_inquiryEmail 로 문의해주세요.',
+          isAlarm: false,
+        ),
+      );
+    }
   }
 
   String _selectedProcessText(RegisterState state) {
@@ -157,33 +191,14 @@ class RegisterPage extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     RegisterNotifier notifier,
-    int step,
   ) {
-    if (step == 1) {
-      // Android `navigateBack` — 상세 위에 띄웠으면 상세로, 탭이면 홈으로.
-      final navigator = Navigator.of(context);
-      if (navigator.canPop()) {
-        navigator.pop();
-      } else {
-        ref.read(navigationProvider.notifier).setTab(AppNavTab.home);
-      }
+    if (notifier.onBackClick()) return;
+    // 첫 단계 — Android `navigateBack`: 상세 위에 띄웠으면 상세로, 탭이면 홈으로.
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
     } else {
-      notifier.onBackClick();
-    }
-  }
-
-  void _onNextClick(RegisterNotifier notifier, int step) {
-    switch (step) {
-      case 1:
-        notifier.onStep1NextClick();
-      case 2:
-        notifier.onStep2NextClick();
-      case 3:
-        notifier.onStep3NextClick();
-      case 4:
-        notifier.onRegisterClick();
-      default:
-        notifier.onFinishClick();
+      ref.read(navigationProvider.notifier).setTab(AppNavTab.home);
     }
   }
 
@@ -208,6 +223,8 @@ class RegisterPage extends ConsumerWidget {
         navigator.pushReplacement(
           MaterialPageRoute(builder: (_) => JobDetailPage(postingId: jobId)),
         );
+      case OpenImagePicker(:final maxCount):
+        _pickImages(context, ref, maxCount);
       case NavigateToPassCard(:final passCard):
         Navigator.of(context).push(
           MaterialPageRoute(
@@ -216,4 +233,73 @@ class RegisterPage extends ConsumerWidget {
         );
     }
   }
+
+  /// OS 기본 시트로 카메라/사진 보관함을 고르게 한 뒤 고른 파일을 넘긴다.
+  Future<void> _pickImages(
+    BuildContext context,
+    WidgetRef ref,
+    int maxCount,
+  ) async {
+    final source = await showCupertinoModalPopup<ImageSource>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        actions: [
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.of(sheetContext).pop(ImageSource.camera),
+            child: const Text('사진 찍기'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () =>
+                Navigator.of(sheetContext).pop(ImageSource.gallery),
+            child: const Text('사진 보관함에서 선택'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(sheetContext).pop(),
+          child: const Text('취소'),
+        ),
+      ),
+    );
+    if (source == null) return;
+
+    final picker = ImagePicker();
+    List<XFile> files;
+    try {
+      if (source == ImageSource.camera || maxCount <= 1) {
+        final file = await picker.pickImage(source: source);
+        files = file == null ? const [] : [file];
+      } else {
+        files = await picker.pickMultiImage(limit: maxCount);
+      }
+    } catch (_) {
+      showHapHapToast(
+        HapHapToastVisuals(
+          message: source == ImageSource.camera
+              ? '카메라 접근 권한이 필요해요. 설정에서 허용해주세요.'
+              : '사진 접근 권한이 필요해요. 설정에서 허용해주세요.',
+          isAlarm: false,
+        ),
+      );
+      return;
+    }
+    if (files.isEmpty) return;
+
+    final picked = <PickedProofImage>[];
+    for (final file in files) {
+      int? size;
+      try {
+        size = await file.length();
+      } catch (_) {
+        size = null;
+      }
+      picked.add(
+        PickedProofImage(path: file.path, name: file.name, sizeBytes: size),
+      );
+    }
+    if (!context.mounted) return;
+    ref.read(registerProvider(jobId).notifier).onImagesPicked(picked);
+  }
 }
+
+const _inquiryEmail = 'haphapkr@gmail.com';

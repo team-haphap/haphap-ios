@@ -15,6 +15,9 @@ abstract class RegisterRepository {
 
   Future<Result<RegistrationModel>> postRegister(RegisterModel registerInfo);
 
+  /// 합격 인증 이미지 한 장을 올리고 서버 이미지 id를 받는다.
+  Future<Result<int>> postVerificationImage(String path, String fileName);
+
   Future<Result<RegistrationCheckType>> postCheckRegistration(
     int postingId,
     int stageId,

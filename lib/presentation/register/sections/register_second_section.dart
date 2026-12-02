@@ -34,12 +34,17 @@ class RegisterSecondSection extends StatelessWidget {
           const SizedBox(height: 9),
           Row(
             children: [
-              for (var i = 0; i < PassResultStatusButton.values.length; i++) ...[
+              for (
+                var i = 0;
+                i < PassResultStatusButton.values.length;
+                i++
+              ) ...[
                 if (i > 0) const SizedBox(width: 10),
                 Expanded(
                   child: RegisterResultButton(
                     status: PassResultStatusButton.values[i],
-                    isSelected: PassResultStatusButton.values[i] == selectedResult,
+                    isSelected:
+                        PassResultStatusButton.values[i] == selectedResult,
                     onClick: () =>
                         onResultSelected(PassResultStatusButton.values[i]),
                   ),

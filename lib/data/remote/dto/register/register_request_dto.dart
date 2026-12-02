@@ -9,6 +9,7 @@ class RegisterRequestDto {
     required this.result,
     required this.anonymous,
     required this.alarmEnabled,
+    this.verificationImageIds,
   });
 
   final int postingId;
@@ -20,6 +21,9 @@ class RegisterRequestDto {
   final bool anonymous;
   final bool alarmEnabled;
 
+  /// 합격(PASS)일 때만 1~3개. 그 외 결과는 null.
+  final List<int>? verificationImageIds;
+
   Map<String, dynamic> toJson() {
     return {
       'postingId': postingId,
@@ -30,6 +34,7 @@ class RegisterRequestDto {
       'result': result,
       'anonymous': anonymous,
       'alarmEnabled': alarmEnabled,
+      'verificationImageIds': verificationImageIds,
     };
   }
 }

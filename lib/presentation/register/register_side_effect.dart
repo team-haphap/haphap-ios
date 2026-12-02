@@ -21,3 +21,11 @@ class NavigateToPassCard extends RegisterSideEffect {
 
   final RegisterPassCardModel passCard;
 }
+
+/// 합격 인증 이미지를 고를 OS 시트(카메라/사진 보관함)를 띄운다.
+class OpenImagePicker extends RegisterSideEffect {
+  const OpenImagePicker(this.maxCount);
+
+  /// 이번에 더 고를 수 있는 장수(1~3).
+  final int maxCount;
+}

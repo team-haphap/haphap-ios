@@ -6,6 +6,7 @@ import 'package:haphap_ios/data/repository/api/register/register_repository.dart
 import 'package:haphap_ios/presentation/register/register_riverpod.dart';
 import 'package:haphap_ios/presentation/register/register_side_effect.dart';
 import 'package:haphap_ios/presentation/register/type/pass_result_status_button.dart';
+import 'package:haphap_ios/presentation/register/type/register_step.dart';
 
 class _FakeRepo implements RegisterRepository {
   @override
@@ -30,7 +31,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       final n = c.read(registerProvider(jobId).notifier);
       n.state = n.state.copyWith(
-        step: 5,
+        step: RegisterStep.complete,
         selectedResult: PassResultStatusButton.pass,
         registrationResult: const RegistrationModel(registrationId: 1),
       );

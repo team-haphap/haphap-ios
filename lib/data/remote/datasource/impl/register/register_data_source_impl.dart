@@ -5,6 +5,7 @@ import '../../../dto/register/register_request_dto.dart';
 import '../../../dto/register/register_stage_list_response_dto.dart';
 import '../../../dto/register/registration_check_request_dto.dart';
 import '../../../dto/register/registration_response_dto.dart';
+import '../../../dto/register/verification_image_upload_response_dto.dart';
 import '../../api/register/register_data_source.dart';
 
 class RegisterDataSourceImpl implements RegisterDataSource {
@@ -29,6 +30,12 @@ class RegisterDataSourceImpl implements RegisterDataSource {
     RegisterRequestDto request,
   ) {
     return _registerService.postRegistration(request);
+  }
+
+  @override
+  Future<BaseResponse<VerificationImageUploadResponseDto>>
+  postVerificationImage(String path, String fileName) {
+    return _registerService.postVerificationImage(path, fileName);
   }
 
   @override
